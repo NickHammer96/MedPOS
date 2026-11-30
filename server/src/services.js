@@ -1,0 +1,214 @@
+import { db, HttpError, nextCode, nowLocal } from './db.js';
+
+function getUnitFactor(product, unitName) {
+  if (!unitName || unitName === product.base_unit) return 1;
+  const u = db
+    .prepare('SELECT factor FROM product_units WHERE product_id = ? AND unit_name = ?')
+    .get(product.id, unitName);
+  if (!u) throw new HttpError(400, `Đơn vị "${unitName}" không hợp lệ cho ${product.name}`);
+  return u.factor;
+}
+
+function num(v, field) {
+  const n = Number(v);
+  if (!Number.isFinite(n) || n < 0) throw new HttpError(400, `Giá trị không hợp lệ: ${field}`);
+  return n;
+}
+
+/**
+ * Tạo hóa đơn bán hàng. Xuất kho theo FEFO (lô hết hạn trước xuất trước),
+ * bỏ qua lô đã hết hạn.
+ */
+export const createInvoice = db.transaction((input) => {
+  const items = Array.isArray(input.items) ? input.items : [];
+  if (items.length === 0) throw new HttpError(400, 'Hóa đơn chưa có hàng hóa');
+
+  const createdAt = input.created_at || nowLocal();
+  const saleDate = createdAt.slice(0, 10);
+  const code = nextCode('invoices', 'HD');
+
+  const customerId = input.customer_id || null;
+  if (customerId && !db.prepare('SELECT 1 FROM customers WHERE id = ?').get(customerId)) {
+    throw new HttpError(400, 'Khách hàng không tồn tại');
+  }
+
+  const inv = db
+    .prepare(
+      `INSERT INTO invoices (code, customer_id, subtotal, discount, total, paid, payment_method, note, created_at)
+       VALUES (?, ?, 0, 0, 0, 0, ?, ?, ?)`
+    )
+    .run(code, customerId, input.payment_method || 'cash', input.note || null, createdAt);
+  const invoiceId = inv.lastInsertRowid;
+
+  const insItem = db.prepare(
+    `INSERT INTO invoice_items (invoice_id, product_id, unit_name, factor, quantity, unit_price, amount, cost_amount)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+  );
+  const insAlloc = db.prepare(
+    'INSERT INTO invoice_item_batches (invoice_item_id, batch_id, quantity) VALUES (?, ?, ?)'
+  );
+  const decBatch = db.prepare('UPDATE batches SET quantity = quantity - ? WHERE id = ?');
+  const findBatches = db.prepare(
+    `SELECT * FROM batches
+     WHERE product_id = ? AND quantity > 0 AND (expiry_date IS NULL OR expiry_date >= ?)
+     ORDER BY expiry_date IS NULL, expiry_date, id`
+  );
+
+  let subtotal = 0;
+  let costTotal = 0;
+
+  for (const it of items) {
+    const product = db.prepare('SELECT * FROM products WHERE id = ? AND active = 1').get(it.product_id);
+    if (!product) throw new HttpError(400, 'Hàng hóa không tồn tại');
+    const quantity = num(it.quantity, 'số lượng');
+    if (quantity <= 0) throw new HttpError(400, `Số lượng của ${product.name} phải lớn hơn 0`);
+    const factor = getUnitFactor(product, it.unit_name);
+    const need = Math.round(quantity * factor);
+    const unitPrice = num(it.unit_price, 'đơn giá');
+    const amount = Math.round(unitPrice * quantity);
+
+    let remaining = need;
+    let cost = 0;
+    const allocations = [];
+    for (const b of findBatches.all(product.id, saleDate)) {
+      if (remaining <= 0) break;
+      const take = Math.min(remaining, b.quantity);
+      allocations.push({ batch_id: b.id, quantity: take });
+      cost += take * b.cost_price;
+      remaining -= take;
+    }
+    if (remaining > 0) {
+      throw new HttpError(400, `Không đủ tồn kho (còn hạn) cho "${product.name}"`);
+    }
+
+    const item = insItem.run(
+      invoiceId, product.id, it.unit_name || product.base_unit, factor,
+      quantity, unitPrice, amount, Math.round(cost)
+    );
+    for (const a of allocations) {
+      insAlloc.run(item.lastInsertRowid, a.batch_id, a.quantity);
+      decBatch.run(a.quantity, a.batch_id);
+    }
+    subtotal += amount;
+    costTotal += cost;
+  }
+
+  const discount = Math.min(num(input.discount || 0, 'giảm giá'), subtotal);
+  const total = subtotal - discount;
+  const paid = input.paid == null ? total : num(input.paid, 'khách trả');
+
+  db.prepare(
+    'UPDATE invoices SET subtotal = ?, discount = ?, total = ?, paid = ?, cost_total = ? WHERE id = ?'
+  ).run(subtotal, discount, total, paid, Math.round(costTotal), invoiceId);
+
+  if (customerId) {
+    db.prepare('UPDATE customers SET total_spent = total_spent + ? WHERE id = ?').run(total, customerId);
+  }
+  return getInvoice(invoiceId);
+});
+
+export const cancelInvoice = db.transaction((id) => {
+  const inv = db.prepare('SELECT * FROM invoices WHERE id = ?').get(id);
+  if (!inv) throw new HttpError(404, 'Không tìm thấy hóa đơn');
+  if (inv.status === 'cancelled') throw new HttpError(400, 'Hóa đơn đã bị hủy');
+
+  const allocs = db
+    .prepare(
+      `SELECT a.batch_id, a.quantity FROM invoice_item_batches a
+       JOIN invoice_items i ON i.id = a.invoice_item_id WHERE i.invoice_id = ?`
+    )
+    .all(id);
+  const incBatch = db.prepare('UPDATE batches SET quantity = quantity + ? WHERE id = ?');
+  for (const a of allocs) incBatch.run(a.quantity, a.batch_id);
+
+  db.prepare("UPDATE invoices SET status = 'cancelled' WHERE id = ?").run(id);
+  if (inv.customer_id) {
+    db.prepare('UPDATE customers SET total_spent = total_spent - ? WHERE id = ?').run(inv.total, inv.customer_id);
+  }
+  return getInvoice(id);
+});
+
+export function getInvoice(id) {
+  const inv = db
+    .prepare(
+      `SELECT i.*, c.name AS customer_name, c.phone AS customer_phone
+       FROM invoices i LEFT JOIN customers c ON c.id = i.customer_id WHERE i.id = ?`
+    )
+    .get(id);
+  if (!inv) throw new HttpError(404, 'Không tìm thấy hóa đơn');
+  inv.items = db
+    .prepare(
+      `SELECT ii.*, p.code AS product_code, p.name AS product_name
+       FROM invoice_items ii JOIN products p ON p.id = ii.product_id WHERE ii.invoice_id = ?`
+    )
+    .all(id);
+  const allocStmt = db.prepare(
+    `SELECT a.quantity, b.lot_no, b.expiry_date FROM invoice_item_batches a
+     JOIN batches b ON b.id = a.batch_id WHERE a.invoice_item_id = ?`
+  );
+  for (const it of inv.items) it.batches = allocStmt.all(it.id);
+  return inv;
+}
+
+/** Tạo phiếu nhập hàng: mỗi dòng sinh một lô mới trong kho */
+export const createPurchase = db.transaction((input) => {
+  const items = Array.isArray(input.items) ? input.items : [];
+  if (items.length === 0) throw new HttpError(400, 'Phiếu nhập chưa có hàng hóa');
+
+  const createdAt = input.created_at || nowLocal();
+  const code = nextCode('purchases', 'PN');
+  const res = db
+    .prepare('INSERT INTO purchases (code, supplier_id, note, created_at) VALUES (?, ?, ?, ?)')
+    .run(code, input.supplier_id || null, input.note || null, createdAt);
+  const purchaseId = res.lastInsertRowid;
+
+  const insBatch = db.prepare(
+    `INSERT INTO batches (product_id, lot_no, expiry_date, quantity, cost_price, purchase_id, received_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`
+  );
+  const insItem = db.prepare(
+    `INSERT INTO purchase_items (purchase_id, product_id, batch_id, lot_no, expiry_date, unit_name, factor, quantity, unit_cost, amount)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  );
+
+  let total = 0;
+  for (const it of items) {
+    const product = db.prepare('SELECT * FROM products WHERE id = ?').get(it.product_id);
+    if (!product) throw new HttpError(400, 'Hàng hóa không tồn tại');
+    const lot = String(it.lot_no || '').trim();
+    if (!lot) throw new HttpError(400, `Chưa nhập số lô cho "${product.name}"`);
+    const quantity = num(it.quantity, 'số lượng');
+    if (quantity <= 0) throw new HttpError(400, `Số lượng của ${product.name} phải lớn hơn 0`);
+    const factor = getUnitFactor(product, it.unit_name);
+    const unitCost = num(it.unit_cost, 'giá nhập');
+    const amount = Math.round(unitCost * quantity);
+    const baseQty = Math.round(quantity * factor);
+    const baseCost = unitCost / factor;
+
+    const b = insBatch.run(product.id, lot, it.expiry_date || null, baseQty, baseCost, purchaseId, createdAt);
+    insItem.run(purchaseId, product.id, b.lastInsertRowid, lot, it.expiry_date || null,
+      it.unit_name || product.base_unit, factor, quantity, unitCost, amount);
+    db.prepare('UPDATE products SET cost_price = ? WHERE id = ?').run(baseCost, product.id);
+    total += amount;
+  }
+  const paid = input.paid == null ? total : num(input.paid, 'đã trả');
+  db.prepare('UPDATE purchases SET total = ?, paid = ? WHERE id = ?').run(total, paid, purchaseId);
+  return getPurchase(purchaseId);
+});
+
+export function getPurchase(id) {
+  const p = db
+    .prepare(
+      `SELECT p.*, s.name AS supplier_name FROM purchases p
+       LEFT JOIN suppliers s ON s.id = p.supplier_id WHERE p.id = ?`
+    )
+    .get(id);
+  if (!p) throw new HttpError(404, 'Không tìm thấy phiếu nhập');
+  p.items = db
+    .prepare(
+      `SELECT pi.*, pr.code AS product_code, pr.name AS product_name
+       FROM purchase_items pi JOIN products pr ON pr.id = pi.product_id WHERE pi.purchase_id = ?`
+    )
+    .all(id);
+  return p;
+}

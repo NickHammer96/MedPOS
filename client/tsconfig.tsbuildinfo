@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/api.ts","./src/main.tsx","./src/components/logo.tsx","./src/components/ui.tsx","./src/pages/customers.tsx","./src/pages/dashboard.tsx","./src/pages/invoices.tsx","./src/pages/pos.tsx","./src/pages/products.tsx","./src/pages/purchaseform.tsx","./src/pages/purchases.tsx","./src/pages/reports.tsx","./src/pages/suppliers.tsx"],"version":"5.6.3"}

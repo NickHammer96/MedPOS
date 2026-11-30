@@ -1,0 +1,16 @@
+{
+  "name": "medpos",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Phần mềm quản lý nhà thuốc (bán hàng, kho theo lô/hạn dùng, nhập hàng, báo cáo)",
+  "workspaces": ["server", "client"],
+  "scripts": {
+    "dev": "concurrently -n server,client -c green,cyan \"npm run dev -w server\" \"npm run dev -w client\"",
+    "build": "npm run build -w client",
+    "start": "npm run start -w server",
+    "seed": "npm run seed -w server"
+  },
+  "devDependencies": {
+    "concurrently": "9.1.0"
+  }
+}

@@ -1,0 +1,165 @@
+import Database from 'better-sqlite3';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const dataDir = process.env.DATA_DIR || path.join(__dirname, '..', 'data');
+fs.mkdirSync(dataDir, { recursive: true });
+
+export const DB_FILE = path.join(dataDir, 'pharmacy.db');
+export const db = new Database(DB_FILE);
+db.pragma('journal_mode = WAL');
+db.pragma('foreign_keys = ON');
+
+db.exec(`
+CREATE TABLE IF NOT EXISTS categories (
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL UNIQUE
+);
+
+CREATE TABLE IF NOT EXISTS products (
+  id INTEGER PRIMARY KEY,
+  code TEXT NOT NULL UNIQUE,
+  barcode TEXT,
+  name TEXT NOT NULL,
+  active_ingredient TEXT,
+  manufacturer TEXT,
+  registration_no TEXT,
+  category_id INTEGER REFERENCES categories(id),
+  base_unit TEXT NOT NULL DEFAULT 'Viên',
+  cost_price REAL NOT NULL DEFAULT 0,
+  sale_price REAL NOT NULL DEFAULT 0,
+  min_stock INTEGER NOT NULL DEFAULT 0,
+  requires_prescription INTEGER NOT NULL DEFAULT 0,
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+-- Đơn vị quy đổi: 1 Hộp = 10 Vỉ = 100 Viên ... (factor tính theo đơn vị cơ bản)
+CREATE TABLE IF NOT EXISTS product_units (
+  id INTEGER PRIMARY KEY,
+  product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+  unit_name TEXT NOT NULL,
+  factor INTEGER NOT NULL CHECK (factor > 0),
+  sale_price REAL NOT NULL DEFAULT 0,
+  UNIQUE(product_id, unit_name)
+);
+
+-- Tồn kho theo lô + hạn sử dụng (số lượng tính theo đơn vị cơ bản)
+CREATE TABLE IF NOT EXISTS batches (
+  id INTEGER PRIMARY KEY,
+  product_id INTEGER NOT NULL REFERENCES products(id),
+  lot_no TEXT NOT NULL,
+  expiry_date TEXT,
+  quantity INTEGER NOT NULL DEFAULT 0,
+  cost_price REAL NOT NULL DEFAULT 0,
+  purchase_id INTEGER,
+  received_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+CREATE INDEX IF NOT EXISTS idx_batches_product ON batches(product_id, expiry_date);
+
+CREATE TABLE IF NOT EXISTS customers (
+  id INTEGER PRIMARY KEY,
+  code TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  phone TEXT,
+  address TEXT,
+  note TEXT,
+  total_spent REAL NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS suppliers (
+  id INTEGER PRIMARY KEY,
+  code TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  phone TEXT,
+  address TEXT,
+  tax_code TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS invoices (
+  id INTEGER PRIMARY KEY,
+  code TEXT NOT NULL UNIQUE,
+  customer_id INTEGER REFERENCES customers(id),
+  subtotal REAL NOT NULL,
+  discount REAL NOT NULL DEFAULT 0,
+  total REAL NOT NULL,
+  paid REAL NOT NULL DEFAULT 0,
+  cost_total REAL NOT NULL DEFAULT 0,
+  payment_method TEXT NOT NULL DEFAULT 'cash',
+  note TEXT,
+  status TEXT NOT NULL DEFAULT 'completed',
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+CREATE INDEX IF NOT EXISTS idx_invoices_created ON invoices(created_at);
+
+CREATE TABLE IF NOT EXISTS invoice_items (
+  id INTEGER PRIMARY KEY,
+  invoice_id INTEGER NOT NULL REFERENCES invoices(id) ON DELETE CASCADE,
+  product_id INTEGER NOT NULL REFERENCES products(id),
+  unit_name TEXT NOT NULL,
+  factor INTEGER NOT NULL,
+  quantity REAL NOT NULL,
+  unit_price REAL NOT NULL,
+  amount REAL NOT NULL,
+  cost_amount REAL NOT NULL DEFAULT 0
+);
+
+-- Xuất kho theo lô cho từng dòng hóa đơn (FEFO: hết hạn trước xuất trước)
+CREATE TABLE IF NOT EXISTS invoice_item_batches (
+  id INTEGER PRIMARY KEY,
+  invoice_item_id INTEGER NOT NULL REFERENCES invoice_items(id) ON DELETE CASCADE,
+  batch_id INTEGER NOT NULL REFERENCES batches(id),
+  quantity INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS purchases (
+  id INTEGER PRIMARY KEY,
+  code TEXT NOT NULL UNIQUE,
+  supplier_id INTEGER REFERENCES suppliers(id),
+  total REAL NOT NULL DEFAULT 0,
+  paid REAL NOT NULL DEFAULT 0,
+  note TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS purchase_items (
+  id INTEGER PRIMARY KEY,
+  purchase_id INTEGER NOT NULL REFERENCES purchases(id) ON DELETE CASCADE,
+  product_id INTEGER NOT NULL REFERENCES products(id),
+  batch_id INTEGER REFERENCES batches(id),
+  lot_no TEXT NOT NULL,
+  expiry_date TEXT,
+  unit_name TEXT NOT NULL,
+  factor INTEGER NOT NULL,
+  quantity REAL NOT NULL,
+  unit_cost REAL NOT NULL,
+  amount REAL NOT NULL
+);
+`);
+
+export class HttpError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+/** Sinh mã tự tăng dạng PREFIX000001 */
+export function nextCode(table, prefix, width = 6) {
+  const row = db
+    .prepare(
+      `SELECT MAX(CAST(SUBSTR(code, ?) AS INTEGER)) AS n FROM ${table} WHERE code GLOB ?`
+    )
+    .get(prefix.length + 1, `${prefix}[0-9]*`);
+  return prefix + String((row?.n || 0) + 1).padStart(width, '0');
+}
+
+export function nowLocal() {
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
