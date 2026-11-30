@@ -10,7 +10,7 @@ import Products from './pages/Products';
 import PurchaseForm from './pages/PurchaseForm';
 import Purchases from './pages/Purchases';
 import Reports from './pages/Reports';
-import Settings from './pages/Settings';
+import Settings, { StaffPage } from './pages/Settings';
 import Suppliers from './pages/Suppliers';
 
 function Layout() {
@@ -23,11 +23,12 @@ function Layout() {
     ['/customers', 'Khách hàng', false],
     ['/suppliers', 'Nhà cung cấp', true],
     ['/reports', 'Báo cáo', true],
+    ['/staff', 'Nhân viên', true],
     ['/settings', 'Thiết lập', true],
   ];
   return (
     <>
-      <header className="topbar">
+      <header className="topbar layout-topbar">
         <Logo />
         <nav className="nav">
           {links
@@ -83,6 +84,7 @@ export default function App() {
             <Route path="suppliers" element={admin(<Suppliers />)} />
             <Route path="reports" element={admin(<Reports />)} />
             <Route path="settings" element={admin(<Settings />)} />
+            <Route path="staff" element={admin(<StaffPage />)} />
           </Route>
           <Route path="pos" element={<POSPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />

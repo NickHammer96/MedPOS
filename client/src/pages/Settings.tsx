@@ -26,6 +26,16 @@ export default function Settings() {
   );
 }
 
+/** Trang riêng "Nhân viên" trên menu: quản lý tài khoản nhân viên */
+export function StaffPage() {
+  return (
+    <>
+      <div className="page-head"><h1>Nhân viên</h1></div>
+      <Users />
+    </>
+  );
+}
+
 function Branches() {
   const { reloadBranches } = useAuth();
   const { data, reload } = useFetch<Branch[]>('/branches');

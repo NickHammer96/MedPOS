@@ -260,3 +260,10 @@ table.table { width: 100%; border-collapse: collapse; }
 .branch-pick button { padding: 18px; border-radius: 12px; border: 1px solid var(--border); background: #fff; cursor: pointer; text-align: left; font-size: 15px; }
 .branch-pick button:hover { border-color: var(--brand); background: var(--brand-soft); }
 @media (max-width: 1100px) { .branch-select { max-width: 150px; } }
+
+/* ---------- Thanh menu: màn hình hẹp thì đưa menu xuống hàng thứ 2, không che mục nào ---------- */
+@media (max-width: 1280px) {
+  .layout-topbar { flex-wrap: wrap; height: auto; min-height: 54px; padding-top: 8px; padding-bottom: 0; row-gap: 4px; }
+  .layout-topbar .logo { margin-right: auto; }
+  .layout-topbar .nav { order: 10; flex-basis: 100%; flex-wrap: wrap; overflow: visible; padding-bottom: 6px; }
+}
