@@ -1,5 +1,7 @@
 # MedPOS – Phần mềm quản lý nhà thuốc
 
+*One Internal Management System for Every Pharmacy.*
+
 Ứng dụng web quản lý bán hàng cho nhà thuốc: bán hàng tại quầy, quản lý kho **theo lô và hạn sử dụng**, nhập hàng, khách hàng, nhà cung cấp và báo cáo doanh thu/lợi nhuận.
 
 > Giao diện và luồng nghiệp vụ được thiết kế **tham khảo** các phần mềm quản lý bán hàng phổ biến tại Việt Nam. Đây là sản phẩm độc lập, không sử dụng mã nguồn, thương hiệu hay tài nguyên của bên thứ ba.
