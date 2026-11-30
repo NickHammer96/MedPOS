@@ -90,6 +90,7 @@ export default function App() {
             <Route path="products" element={<Products />} />
             <Route path="purchases" element={admin(<Purchases />)} />
             <Route path="purchases/new" element={admin(<RequireBranch action="nhập hàng"><PurchaseForm /></RequireBranch>)} />
+            <Route path="purchases/:id/edit" element={admin(<PurchaseForm />)} />
             <Route path="invoices" element={<Invoices />} />
             <Route path="customers" element={<Customers />} />
             <Route path="suppliers" element={admin(<Suppliers />)} />

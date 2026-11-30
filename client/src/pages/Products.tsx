@@ -290,11 +290,11 @@ function ProductForm(props: {
           <input className="input num" type="number" min={0} value={f.min_stock} onChange={(e) => set('min_stock', Number(e.target.value))} />
         </div>
         <div className="field">
-          <label>Giá bán (VND) / {f.base_unit || 'đơn vị'}</label>
+          <label>Giá bán (₫) / {f.base_unit || 'đơn vị'}</label>
           <input className="input num" type="number" min={0} value={f.sale_price} onChange={(e) => set('sale_price', Number(e.target.value))} />
         </div>
         <div className="field">
-          <label>Giá vốn (VND) / {f.base_unit || 'đơn vị'}</label>
+          <label>Giá vốn (₫) / {f.base_unit || 'đơn vị'}</label>
           <input className="input num" type="number" min={0} value={f.cost_price} onChange={(e) => set('cost_price', Number(e.target.value))} />
         </div>
         <label className="check full">
@@ -306,7 +306,7 @@ function ProductForm(props: {
       <div style={{ marginTop: 18 }}>
         <div className="bold" style={{ marginBottom: 6 }}>Đơn vị quy đổi</div>
         <table className="table">
-          <thead><tr><th>Tên đơn vị</th><th className="r">Quy đổi ({f.base_unit})</th><th className="r">Giá bán (VND)</th><th></th></tr></thead>
+          <thead><tr><th>Tên đơn vị</th><th className="r">Quy đổi ({f.base_unit})</th><th className="r">Giá bán (₫)</th><th></th></tr></thead>
           <tbody>
             {units.map((u, i) => (
               <tr key={i}>

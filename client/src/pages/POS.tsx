@@ -149,7 +149,7 @@ export default function POS() {
                   <th>Hàng hóa</th>
                   <th>Đơn vị</th>
                   <th className="c">Số lượng</th>
-                  <th className="r">Đơn giá (VND)</th>
+                  <th className="r">Đơn giá (₫)</th>
                   <th className="r">Thành tiền</th>
                   <th />
                 </tr>
@@ -261,7 +261,7 @@ export default function POS() {
             {hasRx && <div className="alert" style={{ background: '#eff6ff', color: 'var(--accent)' }}>Hóa đơn có thuốc kê đơn – kiểm tra đơn thuốc của khách.</div>}
             <div className="pos-row"><span>Tổng tiền hàng ({lines.length} mặt hàng)</span><b>{money(subtotal)}</b></div>
             <div className="pos-row">
-              <span>Giảm giá (VND)</span>
+              <span>Giảm giá (₫)</span>
               <input className="input num" type="number" min={0} value={discount} onChange={(e) => setDiscount(Math.max(0, Number(e.target.value) || 0))} />
             </div>
             <div className="pos-row total"><span>Khách cần trả</span><span className="v">{money(total)}</span></div>
@@ -274,7 +274,7 @@ export default function POS() {
               ))}
             </div>
             <div className="pos-row" style={{ marginTop: 8 }}>
-              <span>Khách thanh toán (VND)</span>
+              <span>Khách thanh toán (₫)</span>
               <input className="input num" type="number" min={0} value={customerPays} onChange={(e) => setPaid(Number(e.target.value) || 0)} />
             </div>
             {method === 'cash' && total > 0 && (

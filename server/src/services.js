@@ -154,20 +154,9 @@ export function getInvoice(id) {
   return inv;
 }
 
-/** Tạo phiếu nhập hàng: mỗi dòng sinh một lô mới trong kho */
-export const createPurchase = db.transaction((input) => {
-  const items = Array.isArray(input.items) ? input.items : [];
-  if (items.length === 0) throw new HttpError(400, 'Phiếu nhập chưa có hàng hóa');
-
-  const branchId = Number(input.branch_id);
-  if (!branchId) throw new HttpError(400, 'Chưa chọn chi nhánh nhập hàng');
-  const createdAt = input.created_at || nowLocal();
-  const code = nextCode('purchases', 'PN');
-  const res = db
-    .prepare('INSERT INTO purchases (code, supplier_id, note, created_at, user_id, branch_id) VALUES (?, ?, ?, ?, ?, ?)')
-    .run(code, input.supplier_id || null, input.note || null, createdAt, input.user_id || null, branchId);
-  const purchaseId = res.lastInsertRowid;
-
+/** Ghi các dòng hàng của phiếu nhập: mỗi dòng sinh một lô mới trong kho. Trả về tổng tiền. */
+function addPurchaseItems(purchaseId, branchId, items, receivedAt) {
+  if (!Array.isArray(items) || items.length === 0) throw new HttpError(400, 'Phiếu nhập chưa có hàng hóa');
   const insBatch = db.prepare(
     `INSERT INTO batches (product_id, lot_no, expiry_date, quantity, cost_price, purchase_id, received_at)
      VALUES (?, ?, ?, ?, ?, ?, ?)`
@@ -191,23 +180,94 @@ export const createPurchase = db.transaction((input) => {
     const baseQty = Math.round(quantity * factor);
     const baseCost = unitCost / factor;
 
-    const b = insBatch.run(product.id, lot, it.expiry_date || null, baseQty, baseCost, purchaseId, createdAt);
+    const b = insBatch.run(product.id, lot, it.expiry_date || null, baseQty, baseCost, purchaseId, receivedAt);
     insItem.run(purchaseId, product.id, b.lastInsertRowid, lot, it.expiry_date || null,
       it.unit_name || product.base_unit, factor, quantity, unitCost, amount);
     db.prepare('UPDATE products SET cost_price = ? WHERE id = ?').run(baseCost, product.id);
     total += amount;
   }
+  return total;
+}
+
+/** Tạo phiếu nhập hàng */
+export const createPurchase = db.transaction((input) => {
+  const branchId = Number(input.branch_id);
+  if (!branchId) throw new HttpError(400, 'Chưa chọn chi nhánh nhập hàng');
+  const createdAt = input.created_at || nowLocal();
+  const code = nextCode('purchases', 'PN');
+  const res = db
+    .prepare('INSERT INTO purchases (code, supplier_id, note, created_at, user_id, branch_id) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(code, input.supplier_id || null, input.note || null, createdAt, input.user_id || null, branchId);
+  const purchaseId = res.lastInsertRowid;
+
+  const total = addPurchaseItems(purchaseId, branchId, input.items, createdAt);
   const paid = input.paid == null ? total : num(input.paid, 'đã trả');
   db.prepare('UPDATE purchases SET total = ?, paid = ? WHERE id = ?').run(total, paid, purchaseId);
   return getPurchase(purchaseId);
 });
 
+/**
+ * Danh sách hàng của phiếu nhập chỉ sửa được khi hàng của phiếu CHƯA từng được bán
+ * (lô chưa bị xuất kho cho hóa đơn nào, kể cả hóa đơn đã hủy) – để không làm sai tồn kho và giá vốn.
+ */
+function purchaseItemsEditable(purchaseId) {
+  const row = db
+    .prepare(
+      `SELECT
+         (SELECT COUNT(*) FROM invoice_item_batches a JOIN purchase_items pi ON pi.batch_id = a.batch_id
+            WHERE pi.purchase_id = @id) AS used,
+         (SELECT COUNT(*) FROM purchase_items pi JOIN batches b ON b.id = pi.batch_id
+            WHERE pi.purchase_id = @id AND b.quantity <> CAST(ROUND(pi.quantity * pi.factor) AS INTEGER)) AS changed`
+    )
+    .get({ id: purchaseId });
+  return row.used === 0 && row.changed === 0;
+}
+
+/**
+ * Sửa phiếu nhập: nhà cung cấp, số tiền đã trả, ghi chú luôn sửa được;
+ * danh sách hàng (số lô, hạn dùng, số lượng, giá nhập...) sửa được khi hàng của phiếu chưa bán.
+ */
+export const updatePurchase = db.transaction((id, input, userId) => {
+  const p = db.prepare('SELECT * FROM purchases WHERE id = ?').get(id);
+  if (!p) throw new HttpError(404, 'Không tìm thấy phiếu nhập');
+
+  const supplierId = input.supplier_id ? Number(input.supplier_id) : null;
+  if (supplierId && !db.prepare('SELECT 1 FROM suppliers WHERE id = ?').get(supplierId)) {
+    throw new HttpError(400, 'Nhà cung cấp không tồn tại');
+  }
+
+  let total = p.total;
+  if (Array.isArray(input.items)) {
+    if (!purchaseItemsEditable(id)) {
+      throw new HttpError(
+        400,
+        'Hàng của phiếu nhập này đã được bán nên không sửa được danh sách hàng. Bạn vẫn sửa được nhà cung cấp, số tiền đã trả và ghi chú.'
+      );
+    }
+    const batchIds = db.prepare('SELECT batch_id FROM purchase_items WHERE purchase_id = ?').all(id).map((r) => r.batch_id);
+    db.prepare('DELETE FROM purchase_items WHERE purchase_id = ?').run(id);
+    const delBatch = db.prepare('DELETE FROM batches WHERE id = ?');
+    for (const b of batchIds) if (b) delBatch.run(b);
+    total = addPurchaseItems(id, p.branch_id, input.items, p.created_at);
+  }
+
+  const paid = input.paid == null || input.paid === '' ? Math.min(p.paid, total) : num(input.paid, 'đã trả');
+  db.prepare(
+    `UPDATE purchases SET supplier_id = ?, note = ?, paid = ?, total = ?,
+       updated_at = datetime('now','localtime'), updated_by = ? WHERE id = ?`
+  ).run(supplierId, input.note || null, paid, total, userId || null, id);
+  return getPurchase(id);
+});
+
 export function getPurchase(id) {
   const p = db
     .prepare(
-      `SELECT p.*, s.name AS supplier_name, u.full_name AS user_name, br.name AS branch_name FROM purchases p
+      `SELECT p.*, s.name AS supplier_name, u.full_name AS user_name, br.name AS branch_name,
+         uu.full_name AS updated_by_name
+       FROM purchases p
        LEFT JOIN suppliers s ON s.id = p.supplier_id
-       LEFT JOIN users u ON u.id = p.user_id LEFT JOIN branches br ON br.id = p.branch_id WHERE p.id = ?`
+       LEFT JOIN users u ON u.id = p.user_id LEFT JOIN users uu ON uu.id = p.updated_by
+       LEFT JOIN branches br ON br.id = p.branch_id WHERE p.id = ?`
     )
     .get(id);
   if (!p) throw new HttpError(404, 'Không tìm thấy phiếu nhập');
@@ -217,5 +277,6 @@ export function getPurchase(id) {
        FROM purchase_items pi JOIN products pr ON pr.id = pi.product_id WHERE pi.purchase_id = ?`
     )
     .all(id);
+  p.items_editable = purchaseItemsEditable(id);
   return p;
 }

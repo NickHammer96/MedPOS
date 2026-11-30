@@ -118,8 +118,12 @@ export interface Purchase {
   paid: number;
   note: string | null;
   created_at: string;
+  updated_at?: string | null;
+  updated_by_name?: string | null;
+  items_editable?: boolean;
   items?: {
     id: number;
+    product_id: number;
     product_code: string;
     product_name: string;
     lot_no: string;
@@ -180,7 +184,7 @@ export function qs(params: Record<string, string | number | undefined | null>) {
 
 const moneyFmt = new Intl.NumberFormat('vi-VN');
 /** Đơn vị tiền tệ hiển thị sau mọi số tiền (đổi thành 'đ' hoặc '₫' nếu muốn ngắn gọn hơn) */
-export const CURRENCY = 'VND';
+export const CURRENCY = '₫';
 /** Số tiền kèm đơn vị, VD: 1.500 VND */
 export const money = (n: number | null | undefined) => `${moneyFmt.format(Math.round(n || 0))} ${CURRENCY}`;
 /** Số tiền không kèm đơn vị (dùng khi đơn vị đã ghi ở tiêu đề) */

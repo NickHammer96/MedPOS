@@ -77,6 +77,10 @@ function PurchaseDetail({ id }: { id: number }) {
         </tbody>
       </table>
       {p.note && <div className="muted" style={{ marginTop: 8 }}>Ghi chú: {p.note}</div>}
+      <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', alignItems: 'center', marginTop: 10, flexWrap: 'wrap' }}>
+        {p.updated_at && <span className="small muted" style={{ marginRight: 'auto' }}>Đã sửa lúc {fmtDateTime(p.updated_at)}{p.updated_by_name ? ` bởi ${p.updated_by_name}` : ''}</span>}
+        <Link to={`/purchases/${p.id}/edit`} className="btn primary">✎ Sửa phiếu</Link>
+      </div>
     </>
   );
 }

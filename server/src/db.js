@@ -181,6 +181,9 @@ addColumn('purchases', 'user_id', 'INTEGER');
 addColumn('users', 'failed_attempts', 'INTEGER NOT NULL DEFAULT 0');
 addColumn('users', 'locked_until', 'INTEGER');
 
+addColumn('purchases', 'updated_at', 'TEXT');
+addColumn('purchases', 'updated_by', 'INTEGER');
+
 // ---------- Đa chi nhánh ----------
 addColumn('products', 'branch_id', 'INTEGER REFERENCES branches(id)');
 addColumn('invoices', 'branch_id', 'INTEGER REFERENCES branches(id)');

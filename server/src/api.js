@@ -3,7 +3,7 @@ import { requireAdmin } from './auth.js';
 import { assertBranch, branchScope, writeBranch } from './branch.js';
 import { db, HttpError, nextCode } from './db.js';
 import {
-  cancelInvoice, createInvoice, createPurchase, getInvoice, getPurchase,
+  cancelInvoice, createInvoice, createPurchase, getInvoice, getPurchase, updatePurchase,
 } from './services.js';
 
 export const api = express.Router();
@@ -295,6 +295,11 @@ api.get('/purchases/:id', requireAdmin, (req, res) => {
   const p = getPurchase(Number(req.params.id));
   assertBranch(req, p.branch_id, 'Không tìm thấy phiếu nhập');
   res.json(p);
+});
+api.put('/purchases/:id', requireAdmin, (req, res) => {
+  const p = getPurchase(Number(req.params.id));
+  assertBranch(req, p.branch_id, 'Không tìm thấy phiếu nhập');
+  res.json(updatePurchase(p.id, req.body, req.user.id));
 });
 api.post('/purchases', requireAdmin, (req, res) => {
   const branchId = writeBranch(req, req.body.branch_id);

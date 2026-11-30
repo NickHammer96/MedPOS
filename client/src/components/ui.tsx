@@ -91,6 +91,8 @@ export function Autocomplete<T>(props: {
   className?: string;
   minChars?: number;
   emptyText?: string;
+  /** Lọc bớt kết quả phía giao diện */
+  filter?: (item: T) => boolean;
 }) {
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
@@ -103,7 +105,7 @@ export function Autocomplete<T>(props: {
   useEffect(() => {
     if (!open || dq.length < minChars) return;
     let alive = true;
-    api.get<T[]>(props.fetchUrl(dq)).then((r) => alive && (setItems(r.slice(0, 30)), setActive(0)));
+    api.get<T[]>(props.fetchUrl(dq)).then((r) => alive && (setItems((props.filter ? r.filter(props.filter) : r).slice(0, 30)), setActive(0)));
     return () => {
       alive = false;
     };
