@@ -1,6 +1,6 @@
 import { createContext, FormEvent, ReactNode, useCallback, useContext, useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
-import { api, User } from '../api';
+import { api, Branch, setBranchHeader, User } from '../api';
 import { isStrong } from '../passwordPolicy';
 import { PasswordField } from './PasswordField';
 import { Modal, toast } from './ui';
@@ -9,6 +9,13 @@ interface AuthState {
   user: User;
   isAdmin: boolean;
   logout: () => Promise<void>;
+  /** Danh sách chi nhánh (chủ: tất cả; nhân viên: chi nhánh của mình) */
+  branches: Branch[];
+  /** Chi nhánh đang làm việc; null = chủ cửa hàng đang xem tất cả chi nhánh */
+  branchId: number | null;
+  branchName: string;
+  setBranch: (v: string) => void;
+  reloadBranches: () => void;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -74,8 +81,71 @@ export function AuthGate({ children }: { children: ReactNode }) {
     return <LoginForm onDone={(user) => setStatus({ ...status, user })} />;
   }
 
-  const value: AuthState = { user: status.user, isAdmin: status.user.role === 'admin', logout };
+  return <SessionProvider user={status.user} logout={logout}>{children}</SessionProvider>;
+}
+
+const BRANCH_KEY = 'medpos_branch';
+
+/** Nạp danh sách chi nhánh và giữ chi nhánh đang chọn (chủ cửa hàng chọn được, nhân viên cố định) */
+function SessionProvider({ user, logout, children }: { user: User; logout: () => Promise<void>; children: ReactNode }) {
+  const isAdmin = user.role === 'admin';
+  const [branches, setBranches] = useState<Branch[] | null>(null);
+  const [sel, setSel] = useState<string>(() => {
+    if (!isAdmin) return String(user.branch_id ?? 'all');
+    try {
+      return localStorage.getItem(BRANCH_KEY) || 'all';
+    } catch {
+      return 'all';
+    }
+  });
+  // Đặt header trước khi các trang con gọi API
+  setBranchHeader(sel);
+
+  const reloadBranches = useCallback(() => {
+    api.get<Branch[]>('/branches').then(setBranches).catch(() => setBranches([]));
+  }, []);
+  useEffect(reloadBranches, [reloadBranches]);
+
+  const setBranch = useCallback((v: string) => {
+    setSel(v);
+    try {
+      localStorage.setItem(BRANCH_KEY, v);
+    } catch {
+      /* trình duyệt chặn lưu trữ – bỏ qua */
+    }
+  }, []);
+
+  // Chi nhánh đã lưu không còn tồn tại / đã ngừng → quay về "Tất cả"
+  useEffect(() => {
+    if (isAdmin && branches && sel !== 'all' && !branches.some((b) => String(b.id) === sel && b.active)) setBranch('all');
+  }, [branches, isAdmin, sel, setBranch]);
+
+  if (!branches) return <div className="auth-page"><div className="muted">Đang tải...</div></div>;
+
+  const branchId = sel === 'all' ? null : Number(sel);
+  const branchName = branchId ? branches.find((b) => b.id === branchId)?.name || user.branch_name || '' : 'Tất cả chi nhánh';
+  const value: AuthState = { user, isAdmin, logout, branches, branchId, branchName, setBranch, reloadBranches };
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+/** Ô chọn chi nhánh trên thanh menu (chủ cửa hàng) hoặc nhãn chi nhánh (nhân viên) */
+export function BranchSwitcher({ allowAll = true }: { allowAll?: boolean }) {
+  const { isAdmin, branches, branchId, branchName, setBranch } = useAuth();
+  if (!isAdmin) return <span className="branch-chip" title="Chi nhánh làm việc">🏪 {branchName}</span>;
+  return (
+    <select
+      className="branch-select"
+      value={branchId ? String(branchId) : 'all'}
+      onChange={(e) => setBranch(e.target.value)}
+      title="Chọn chi nhánh"
+    >
+      {allowAll && <option value="all">🏪 Tất cả chi nhánh</option>}
+      {!allowAll && !branchId && <option value="all" disabled>— Chọn chi nhánh —</option>}
+      {branches.filter((b) => b.active).map((b) => (
+        <option key={b.id} value={b.id}>🏪 {b.name}</option>
+      ))}
+    </select>
+  );
 }
 
 /** Trang chỉ dành cho chủ cửa hàng: nhân viên bị chuyển về màn hình bán hàng */
@@ -236,6 +306,26 @@ export function UserMenu() {
         </div>
       )}
       {changing && <ChangePasswordModal onClose={() => setChanging(false)} />}
+    </div>
+  );
+}
+
+/** Trang cần một chi nhánh cụ thể (bán hàng, nhập hàng): nếu chủ đang xem "Tất cả" thì yêu cầu chọn chi nhánh */
+export function RequireBranch({ action, children }: { action: string; children: ReactNode }) {
+  const { branchId, branches, setBranch } = useAuth();
+  if (branchId) return <>{children}</>;
+  return (
+    <div className="card" style={{ maxWidth: 760, margin: '40px auto' }}>
+      <h2>Chọn chi nhánh để {action}</h2>
+      <p className="muted">Bạn đang xem tất cả chi nhánh. Hãy chọn nhà thuốc sẽ {action}:</p>
+      <div className="branch-pick">
+        {branches.filter((b) => b.active).map((b) => (
+          <button key={b.id} onClick={() => setBranch(String(b.id))}>
+            <div className="bold">🏪 {b.name}</div>
+            {b.address && <div className="small muted">{b.address}</div>}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

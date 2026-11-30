@@ -5,6 +5,9 @@ import { toast, useDebounced, useFetch } from '../components/ui';
 import { ReceiptBody } from './POS';
 
 export default function Invoices() {
+  const { isAdmin, branchId, branchName } = useAuth();
+  const showBranch = isAdmin && !branchId;
+  const cols = showBranch ? 10 : 9;
   const [from, setFrom] = useState(todayISO(-6));
   const [to, setTo] = useState(todayISO());
   const [q, setQ] = useState('');
@@ -18,7 +21,7 @@ export default function Invoices() {
 
   return (
     <>
-      <div className="page-head"><h1>Hóa đơn</h1></div>
+      <div className="page-head"><h1>Hóa đơn <span className="muted" style={{ fontSize: 15, fontWeight: 500 }}>· {branchName}</span></h1></div>
       <div className="card">
         <div className="toolbar">
           <input className="input search" placeholder="Tìm mã hóa đơn, tên/SĐT khách" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -35,15 +38,16 @@ export default function Invoices() {
         <div className="table-wrap">
           <table className="table">
             <thead>
-              <tr><th>Mã hóa đơn</th><th>Thời gian</th><th>Khách hàng</th><th>Người bán</th><th className="r">Tổng tiền hàng</th><th className="r">Giảm giá</th><th className="r">Khách trả</th><th>Thanh toán</th><th>Trạng thái</th></tr>
+              <tr><th>Mã hóa đơn</th><th>Thời gian</th>{showBranch && <th>Chi nhánh</th>}<th>Khách hàng</th><th>Người bán</th><th className="r">Tổng tiền hàng</th><th className="r">Giảm giá</th><th className="r">Khách trả</th><th>Thanh toán</th><th>Trạng thái</th></tr>
             </thead>
             <tbody>
-              {data?.length === 0 && <tr><td colSpan={9} className="empty">Không có hóa đơn</td></tr>}
+              {data?.length === 0 && <tr><td colSpan={cols} className="empty">Không có hóa đơn</td></tr>}
               {data?.map((inv) => (
                 <Fragment key={inv.id}>
                   <tr className={`clickable ${open === inv.id ? 'selected' : ''}`} onClick={() => setOpen(open === inv.id ? null : inv.id)}>
                     <td className="bold" style={{ color: 'var(--accent)' }}>{inv.code}</td>
                     <td className="nowrap">{fmtDateTime(inv.created_at)}</td>
+                    {showBranch && <td className="nowrap">{inv.branch_name}</td>}
                     <td>{inv.customer_name || <span className="muted">Khách lẻ</span>}</td>
                     <td>{inv.seller_name || <span className="muted">—</span>}</td>
                     <td className="r">{money(inv.subtotal)}</td>
@@ -53,7 +57,7 @@ export default function Invoices() {
                     <td>{inv.status === 'completed' ? <span className="badge green">Hoàn thành</span> : <span className="badge red">Đã hủy</span>}</td>
                   </tr>
                   {open === inv.id && (
-                    <tr><td colSpan={9} className="detail"><InvoiceDetail id={inv.id} onChanged={reload} /></td></tr>
+                    <tr><td colSpan={cols} className="detail"><InvoiceDetail id={inv.id} onChanged={reload} /></td></tr>
                   )}
                 </Fragment>
               ))}

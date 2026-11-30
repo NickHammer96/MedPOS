@@ -1,9 +1,13 @@
 import { Fragment, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { fmtDate, fmtDateTime, money, Purchase, qs, qty, todayISO } from '../api';
+import { useAuth } from '../components/auth';
 import { useDebounced, useFetch } from '../components/ui';
 
 export default function Purchases() {
+  const { branchId, branchName } = useAuth();
+  const showBranch = !branchId;
+  const cols = showBranch ? 7 : 6;
   const [from, setFrom] = useState(todayISO(-89));
   const [to, setTo] = useState(todayISO());
   const [q, setQ] = useState('');
@@ -14,7 +18,7 @@ export default function Purchases() {
   return (
     <>
       <div className="page-head">
-        <h1>Phiếu nhập hàng</h1>
+        <h1>Phiếu nhập hàng <span className="muted" style={{ fontSize: 15, fontWeight: 500 }}>· {branchName}</span></h1>
         <Link to="/purchases/new" className="btn primary">+ Nhập hàng</Link>
       </div>
       <div className="card">
@@ -26,20 +30,21 @@ export default function Purchases() {
         </div>
         <div className="table-wrap">
           <table className="table">
-            <thead><tr><th>Mã phiếu</th><th>Thời gian</th><th>Nhà cung cấp</th><th className="r">Tổng tiền</th><th className="r">Đã trả</th><th className="r">Còn nợ</th></tr></thead>
+            <thead><tr><th>Mã phiếu</th><th>Thời gian</th>{showBranch && <th>Chi nhánh</th>}<th>Nhà cung cấp</th><th className="r">Tổng tiền</th><th className="r">Đã trả</th><th className="r">Còn nợ</th></tr></thead>
             <tbody>
-              {data?.length === 0 && <tr><td colSpan={6} className="empty">Chưa có phiếu nhập</td></tr>}
+              {data?.length === 0 && <tr><td colSpan={cols} className="empty">Chưa có phiếu nhập</td></tr>}
               {data?.map((p) => (
                 <Fragment key={p.id}>
                   <tr className={`clickable ${open === p.id ? 'selected' : ''}`} onClick={() => setOpen(open === p.id ? null : p.id)}>
                     <td className="bold" style={{ color: 'var(--accent)' }}>{p.code}</td>
                     <td>{fmtDateTime(p.created_at)}</td>
+                    {showBranch && <td className="nowrap">{p.branch_name}</td>}
                     <td>{p.supplier_name || '—'}</td>
                     <td className="r bold">{money(p.total)}</td>
                     <td className="r">{money(p.paid)}</td>
                     <td className="r">{p.total - p.paid > 0 ? <span className="badge red">{money(p.total - p.paid)}</span> : '0'}</td>
                   </tr>
-                  {open === p.id && <tr><td colSpan={6} className="detail"><PurchaseDetail id={p.id} /></td></tr>}
+                  {open === p.id && <tr><td colSpan={cols} className="detail"><PurchaseDetail id={p.id} /></td></tr>}
                 </Fragment>
               ))}
             </tbody>

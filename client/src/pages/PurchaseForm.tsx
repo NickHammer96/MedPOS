@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, money, Product, Purchase, Supplier } from '../api';
+import { useAuth } from '../components/auth';
 import { Autocomplete, toast, useFetch } from '../components/ui';
 
 interface Line {
@@ -14,6 +15,7 @@ interface Line {
 }
 
 export default function PurchaseForm() {
+  const { branchId, branchName } = useAuth();
   const nav = useNavigate();
   const { data: suppliers } = useFetch<Supplier[]>('/suppliers');
   const [supplierId, setSupplierId] = useState('');
@@ -39,6 +41,7 @@ export default function PurchaseForm() {
     setError('');
     try {
       const p = await api.post<Purchase>('/purchases', {
+        branch_id: branchId,
         supplier_id: supplierId ? Number(supplierId) : null,
         paid: paid ?? total,
         note,
@@ -58,7 +61,7 @@ export default function PurchaseForm() {
 
   return (
     <>
-      <div className="page-head"><h1>Nhập hàng</h1></div>
+      <div className="page-head"><h1>Nhập hàng <span className="muted" style={{ fontSize: 15, fontWeight: 500 }}>· {branchName}</span></h1></div>
       <div className="grid grid-main">
         <div className="card">
           <Autocomplete<Product>

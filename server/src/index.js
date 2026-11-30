@@ -6,6 +6,7 @@ import path from 'node:path';
 import { api } from './api.js';
 import { authRouter, loadUser, requireAuth, usersRouter } from './auth.js';
 import { backupRouter, BACKUP_DIR, scheduleBackups } from './backup.js';
+import { branchesRouter } from './branch.js';
 import { ROOT_DIR } from './config.js';
 import { db, DB_FILE } from './db.js';
 import { seedDemoData } from './seed.js';
@@ -38,6 +39,7 @@ app.use('/api', (req, res, next) => {
 app.use('/api/auth', authRouter);
 app.use('/api/users', usersRouter);
 app.use('/api/backups', backupRouter);
+app.use('/api/branches', requireAuth, branchesRouter);
 app.use('/api', requireAuth, api);
 app.use('/api', (req, res) => res.status(404).json({ error: 'Không tìm thấy API' }));
 

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { api, fmtDate, fmtDateTime, User } from '../api';
+import { api, Branch, fmtDate, fmtDateTime, User } from '../api';
 import { useAuth } from '../components/auth';
 import { PasswordField } from '../components/PasswordField';
 import { isStrong } from '../passwordPolicy';
@@ -18,10 +18,93 @@ export default function Settings() {
     <>
       <div className="page-head"><h1>Thiết lập</h1></div>
       <div className="grid" style={{ gap: 16 }}>
+        <Branches />
         <Users />
         <Backups />
       </div>
     </>
+  );
+}
+
+function Branches() {
+  const { reloadBranches } = useAuth();
+  const { data, reload } = useFetch<Branch[]>('/branches');
+  const [editing, setEditing] = useState<Branch | 'new' | null>(null);
+  return (
+    <div className="card">
+      <h2>
+        Chi nhánh (nhà thuốc)
+        <button className="btn primary sm" onClick={() => setEditing('new')}>+ Thêm chi nhánh</button>
+      </h2>
+      <p className="small muted" style={{ marginTop: -6, marginBottom: 12 }}>
+        Mỗi chi nhánh có <b>danh mục hàng hóa, tồn kho, hóa đơn và phiếu nhập riêng</b>. Khách hàng, nhà cung cấp và nhóm hàng dùng chung.
+        Tên, địa chỉ, số điện thoại chi nhánh được in trên hóa đơn.
+      </p>
+      <div className="table-wrap">
+        <table className="table">
+          <thead><tr><th>Mã</th><th>Tên chi nhánh</th><th>Địa chỉ</th><th>Điện thoại</th><th>Trạng thái</th><th /></tr></thead>
+          <tbody>
+            {data?.map((b) => (
+              <tr key={b.id}>
+                <td>{b.code}</td>
+                <td className="bold">🏪 {b.name}</td>
+                <td>{b.address || '—'}</td>
+                <td>{b.phone || '—'}</td>
+                <td>{b.active ? <span className="badge green">Đang hoạt động</span> : <span className="badge gray">Ngừng hoạt động</span>}</td>
+                <td className="r"><button className="btn sm" onClick={() => setEditing(b)}>Sửa</button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {editing && (
+        <BranchForm
+          branch={editing === 'new' ? null : editing}
+          onClose={() => setEditing(null)}
+          onSaved={() => { setEditing(null); reload(); reloadBranches(); }}
+        />
+      )}
+    </div>
+  );
+}
+
+function BranchForm({ branch, onClose, onSaved }: { branch: Branch | null; onClose: () => void; onSaved: () => void }) {
+  const [f, setF] = useState({
+    name: branch?.name || '',
+    address: branch?.address || '',
+    phone: branch?.phone || '',
+    active: branch ? !!branch.active : true,
+  });
+  const [error, setError] = useState('');
+  const save = async () => {
+    try {
+      if (branch) await api.put(`/branches/${branch.id}`, f);
+      else await api.post('/branches', f);
+      toast('Đã lưu chi nhánh');
+      onSaved();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+  return (
+    <Modal
+      title={branch ? `Sửa chi nhánh: ${branch.name}` : 'Thêm chi nhánh'}
+      onClose={onClose}
+      footer={<><button className="btn" onClick={onClose}>Bỏ qua</button><button className="btn primary" onClick={save}>Lưu</button></>}
+    >
+      {error && <div className="alert">{error}</div>}
+      <div className="form-grid">
+        <div className="field full"><label>Tên chi nhánh *</label><input className="input" autoFocus placeholder="VD: Nhà thuốc Minh Châu 2" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
+        <div className="field full"><label>Địa chỉ</label><input className="input" value={f.address} onChange={(e) => setF({ ...f, address: e.target.value })} /></div>
+        <div className="field"><label>Điện thoại</label><input className="input" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></div>
+        {branch && (
+          <label className="check full">
+            <input type="checkbox" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} />
+            Đang hoạt động (bỏ chọn nếu chi nhánh đóng cửa – dữ liệu cũ vẫn được giữ)
+          </label>
+        )}
+      </div>
+    </Modal>
   );
 }
 
@@ -53,13 +136,14 @@ function Users() {
       </p>
       <div className="table-wrap">
         <table className="table">
-          <thead><tr><th>Họ tên</th><th>Tên đăng nhập</th><th>Vai trò</th><th>Trạng thái</th><th>Ngày tạo</th><th /></tr></thead>
+          <thead><tr><th>Họ tên</th><th>Tên đăng nhập</th><th>Vai trò</th><th>Chi nhánh</th><th>Trạng thái</th><th>Ngày tạo</th><th /></tr></thead>
           <tbody>
             {data?.map((u) => (
               <tr key={u.id}>
                 <td className="bold">{u.full_name}{u.id === me.id && <span className="muted small"> (bạn)</span>}</td>
                 <td>{u.username}</td>
                 <td>{u.role === 'admin' ? <span className="badge blue">Chủ cửa hàng</span> : <span className="badge gray">Nhân viên</span>}</td>
+                <td>{u.role === 'admin' ? <span className="muted">Tất cả</span> : u.branch_name || <span className="badge red">Chưa gán</span>}</td>
                 <td>
                   {!u.active ? (
                     <span className="badge red">Đã khóa</span>
@@ -93,7 +177,9 @@ function Users() {
 }
 
 function UserForm({ user, onClose, onSaved }: { user: User | null; onClose: () => void; onSaved: () => void }) {
+  const { branches, branchId } = useAuth();
   const [f, setF] = useState({
+    branch_id: user?.branch_id ? String(user.branch_id) : branchId ? String(branchId) : '',
     full_name: user?.full_name || '',
     username: user?.username || '',
     role: user?.role || 'staff',
@@ -104,6 +190,7 @@ function UserForm({ user, onClose, onSaved }: { user: User | null; onClose: () =
 
   const save = async () => {
     setError('');
+    if (f.role === 'staff' && !f.branch_id) return setError('Vui lòng chọn chi nhánh làm việc cho nhân viên');
     if ((!user || f.password) && !isStrong(f.password, f.username)) {
       return setError('Mật khẩu chưa đủ mạnh, hãy xem các điều kiện bên dưới ô mật khẩu');
     }
@@ -136,6 +223,19 @@ function UserForm({ user, onClose, onSaved }: { user: User | null; onClose: () =
             <option value="staff">Nhân viên</option>
             <option value="admin">Chủ cửa hàng</option>
           </select>
+        </div>
+        <div className="field">
+          <label>Chi nhánh làm việc {f.role === 'staff' && '*'}</label>
+          {f.role === 'admin' ? (
+            <div className="muted" style={{ padding: '8px 0' }}>Chủ cửa hàng xem được tất cả chi nhánh</div>
+          ) : (
+            <select className="select" value={f.branch_id} onChange={(e) => setF({ ...f, branch_id: e.target.value })}>
+              <option value="">— Chọn chi nhánh —</option>
+              {branches.filter((b) => b.active || String(b.id) === f.branch_id).map((b) => (
+                <option key={b.id} value={b.id}>{b.name}</option>
+              ))}
+            </select>
+          )}
         </div>
         <div className="full">
           <PasswordField

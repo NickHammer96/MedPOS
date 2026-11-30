@@ -1,3 +1,12 @@
+export interface Branch {
+  id: number;
+  code: string;
+  name: string;
+  address: string | null;
+  phone: string | null;
+  active: number;
+}
+
 export interface ProductUnit {
   id?: number;
   unit_name: string;
@@ -20,6 +29,8 @@ export interface Product {
   sale_price: number;
   min_stock: number;
   requires_prescription: number;
+  branch_id: number;
+  branch_name?: string | null;
   stock: number;
   expired_stock: number;
   nearest_expiry: string | null;
@@ -80,6 +91,10 @@ export interface Invoice {
   customer_name: string | null;
   customer_phone?: string | null;
   seller_name?: string | null;
+  branch_id: number;
+  branch_name?: string | null;
+  branch_address?: string | null;
+  branch_phone?: string | null;
   subtotal: number;
   discount: number;
   total: number;
@@ -97,6 +112,8 @@ export interface Purchase {
   code: string;
   supplier_id: number | null;
   supplier_name: string | null;
+  branch_id: number;
+  branch_name?: string | null;
   total: number;
   paid: number;
   note: string | null;
@@ -123,13 +140,21 @@ export interface User {
   created_at?: string;
   failed_attempts?: number;
   locked_until?: number | null;
+  branch_id?: number | null;
+  branch_name?: string | null;
+}
+
+/** Chi nhánh đang chọn (chủ cửa hàng): 'all' hoặc id. Gửi kèm mọi yêu cầu qua header X-Branch-Id */
+let branchHeader = 'all';
+export function setBranchHeader(v: string) {
+  branchHeader = v;
 }
 
 async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
   const res = await fetch(`/api${url}`, {
     method,
     credentials: 'same-origin',
-    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    headers: { 'X-Branch-Id': branchHeader, ...(body ? { 'Content-Type': 'application/json' } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await res.json().catch(() => ({}));

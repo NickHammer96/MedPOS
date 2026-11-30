@@ -1,21 +1,25 @@
 import { useState } from 'react';
 import { fmtDate, money, PAYMENT_LABEL, qs, qty, todayISO } from '../api';
+import { useAuth } from '../components/auth';
 import { BarChart, useFetch } from '../components/ui';
 
 interface SalesReport {
   from: string;
   to: string;
   byDay: { date: string; invoices: number; subtotal: number; discount: number; revenue: number; cost: number; profit: number }[];
-  byProduct: { id: number; code: string; name: string; base_unit: string; qty: number; revenue: number; cost: number; profit: number }[];
+  byProduct: { id: number; code: string; name: string; base_unit: string; branch_name: string; qty: number; revenue: number; cost: number; profit: number }[];
   byPayment: { payment_method: string; invoices: number; revenue: number }[];
+  byBranch: { id: number; name: string; invoices: number; revenue: number; cost: number; profit: number }[];
 }
 
 const PRESETS: [string, number][] = [['7 ngày', 6], ['30 ngày', 29], ['90 ngày', 89]];
 
 export default function Reports() {
+  const { branchId, branchName } = useAuth();
+  const all = !branchId;
   const [from, setFrom] = useState(todayISO(-29));
   const [to, setTo] = useState(todayISO());
-  const [tab, setTab] = useState<'day' | 'product'>('day');
+  const [tab, setTab] = useState<'day' | 'product' | 'branch'>(all ? 'branch' : 'day');
   const { data } = useFetch<SalesReport>(`/reports/sales${qs({ from, to })}`);
 
   const t = (data?.byDay || []).reduce(
@@ -26,7 +30,7 @@ export default function Reports() {
   return (
     <>
       <div className="page-head">
-        <h1>Báo cáo bán hàng</h1>
+        <h1>Báo cáo bán hàng <span className="muted" style={{ fontSize: 15, fontWeight: 500 }}>· {branchName}</span></h1>
         <div className="toolbar" style={{ margin: 0 }}>
           {PRESETS.map(([label, d]) => (
             <button key={label} className="btn sm" onClick={() => { setFrom(todayISO(-d)); setTo(todayISO()); }}>{label}</button>
@@ -66,12 +70,26 @@ export default function Reports() {
       <div className="card">
         <div className="toolbar">
           <div className="tabs">
+            {all && <button className={tab === 'branch' ? 'active' : ''} onClick={() => setTab('branch')}>Theo chi nhánh</button>}
             <button className={tab === 'day' ? 'active' : ''} onClick={() => setTab('day')}>Theo ngày</button>
             <button className={tab === 'product' ? 'active' : ''} onClick={() => setTab('product')}>Theo hàng hóa</button>
           </div>
         </div>
         <div className="table-wrap">
-          {tab === 'day' ? (
+          {tab === 'branch' ? (
+            <table className="table">
+              <thead><tr><th>Chi nhánh</th><th className="r">Số HĐ</th><th className="r">Doanh thu</th><th className="r">Giá vốn</th><th className="r">Lợi nhuận</th><th className="r">Tỷ trọng doanh thu</th></tr></thead>
+              <tbody>
+                {data?.byBranch.map((b) => (
+                  <tr key={b.id}>
+                    <td className="bold">🏪 {b.name}</td><td className="r">{b.invoices}</td><td className="r bold">{money(b.revenue)}</td>
+                    <td className="r">{money(b.cost)}</td><td className="r up bold">{money(b.profit)}</td>
+                    <td className="r">{t.revenue ? ((b.revenue / t.revenue) * 100).toFixed(1) : 0}%</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : tab === 'day' ? (
             <table className="table">
               <thead><tr><th>Ngày</th><th className="r">Số HĐ</th><th className="r">Tiền hàng</th><th className="r">Giảm giá</th><th className="r">Doanh thu</th><th className="r">Giá vốn</th><th className="r">Lợi nhuận</th></tr></thead>
               <tbody>
@@ -95,7 +113,7 @@ export default function Reports() {
                 {data?.byProduct.length === 0 && <tr><td colSpan={6} className="empty">Không có dữ liệu</td></tr>}
                 {data?.byProduct.map((p) => (
                   <tr key={p.id}>
-                    <td>{p.code}</td><td className="bold">{p.name}</td><td className="r">{qty(p.qty)} {p.base_unit}</td>
+                    <td>{p.code}</td><td className="bold">{p.name}{all && <div className="small muted">{p.branch_name}</div>}</td><td className="r">{qty(p.qty)} {p.base_unit}</td>
                     <td className="r">{money(p.revenue)}</td><td className="r">{money(p.cost)}</td><td className="r up bold">{money(p.profit)}</td>
                   </tr>
                 ))}

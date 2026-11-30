@@ -72,13 +72,14 @@ function CustomerHistory({ id, onClose }: { id: number; onClose: () => void }) {
             <div><span>Tổng bán</span><b>{money(data.total_spent)}</b></div>
           </div>
           <table className="table">
-            <thead><tr><th>Mã hóa đơn</th><th>Thời gian</th><th className="r">Tổng tiền</th><th>Trạng thái</th></tr></thead>
+            <thead><tr><th>Mã hóa đơn</th><th>Thời gian</th><th>Chi nhánh</th><th className="r">Tổng tiền</th><th>Trạng thái</th></tr></thead>
             <tbody>
-              {data.invoices.length === 0 && <tr><td colSpan={4} className="empty">Chưa mua hàng</td></tr>}
+              {data.invoices.length === 0 && <tr><td colSpan={5} className="empty">Chưa mua hàng</td></tr>}
               {data.invoices.map((i) => (
                 <tr key={i.id}>
                   <td>{i.code}</td>
                   <td>{fmtDateTime(i.created_at)}</td>
+                  <td>{i.branch_name}</td>
                   <td className="r">{money(i.total)}</td>
                   <td>{i.status === 'completed' ? <span className="badge green">Hoàn thành</span> : <span className="badge red">Đã hủy</span>}</td>
                 </tr>

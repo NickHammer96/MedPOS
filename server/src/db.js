@@ -14,6 +14,18 @@ db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
 
 db.exec(`
+-- Chi nhánh (mỗi nhà thuốc). Hàng hóa, tồn kho, hóa đơn, phiếu nhập tách theo chi nhánh;
+-- khách hàng, nhà cung cấp, nhóm hàng dùng chung.
+CREATE TABLE IF NOT EXISTS branches (
+  id INTEGER PRIMARY KEY,
+  code TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  address TEXT,
+  phone TEXT,
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
 CREATE TABLE IF NOT EXISTS categories (
   id INTEGER PRIMARY KEY,
   name TEXT NOT NULL UNIQUE
@@ -168,6 +180,28 @@ addColumn('invoices', 'user_id', 'INTEGER');
 addColumn('purchases', 'user_id', 'INTEGER');
 addColumn('users', 'failed_attempts', 'INTEGER NOT NULL DEFAULT 0');
 addColumn('users', 'locked_until', 'INTEGER');
+
+// ---------- Đa chi nhánh ----------
+addColumn('products', 'branch_id', 'INTEGER REFERENCES branches(id)');
+addColumn('invoices', 'branch_id', 'INTEGER REFERENCES branches(id)');
+addColumn('purchases', 'branch_id', 'INTEGER REFERENCES branches(id)');
+addColumn('users', 'branch_id', 'INTEGER REFERENCES branches(id)'); // NULL = chủ cửa hàng (mọi chi nhánh)
+db.exec(`
+  CREATE INDEX IF NOT EXISTS idx_products_branch ON products(branch_id);
+  CREATE INDEX IF NOT EXISTS idx_invoices_branch ON invoices(branch_id, created_at);
+  CREATE INDEX IF NOT EXISTS idx_purchases_branch ON purchases(branch_id);
+`);
+// CSDL cũ (chưa có chi nhánh): tạo "Chi nhánh 1" và gán toàn bộ dữ liệu hiện có vào đó
+if (!db.prepare('SELECT 1 FROM branches').get()) {
+  db.prepare("INSERT INTO branches (code, name) VALUES ('CN01', 'Chi nhánh 1')").run();
+}
+{
+  const first = db.prepare('SELECT id FROM branches ORDER BY id LIMIT 1').get().id;
+  for (const t of ['products', 'invoices', 'purchases']) {
+    db.prepare(`UPDATE ${t} SET branch_id = ? WHERE branch_id IS NULL`).run(first);
+  }
+  db.prepare("UPDATE users SET branch_id = ? WHERE branch_id IS NULL AND role = 'staff'").run(first);
+}
 
 export class HttpError extends Error {
   constructor(status, message) {

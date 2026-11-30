@@ -17,7 +17,13 @@
 | **Hóa đơn** | Lọc theo ngày/trạng thái, xem chi tiết lô đã xuất, hủy hóa đơn (tự hoàn kho đúng lô) |
 | **Khách hàng / Nhà cung cấp** | Danh sách, thêm/sửa, lịch sử mua hàng, tổng mua và công nợ |
 | **Báo cáo** | Doanh thu, giá vốn, lợi nhuận gộp theo ngày và theo hàng hóa; theo phương thức thanh toán |
-| **Thiết lập** | Tài khoản nhân viên (chủ cửa hàng / nhân viên), sao lưu dữ liệu |
+| **Thiết lập** | Chi nhánh, tài khoản nhân viên (chủ cửa hàng / nhân viên theo chi nhánh), sao lưu dữ liệu |
+
+### Nhiều nhà thuốc (đa chi nhánh)
+- Một hệ thống dùng chung cho nhiều nhà thuốc của cùng một chủ. Mỗi chi nhánh có **danh mục hàng hóa, tồn kho, hóa đơn, phiếu nhập riêng**; khách hàng, nhà cung cấp, nhóm hàng **dùng chung**.
+- **Nhân viên** được gán vào một chi nhánh, chỉ thấy và nhập liệu cho chi nhánh đó.
+- **Chủ cửa hàng** chọn chi nhánh ở thanh menu hoặc xem **Tất cả chi nhánh**: Tổng quan có bảng so sánh, Báo cáo có tab theo chi nhánh.
+- Tên, địa chỉ, điện thoại chi nhánh in trên hóa đơn.
 
 ### Bảo mật & vận hành
 - **Đăng nhập & phân quyền**: chủ cửa hàng toàn quyền; nhân viên chỉ bán hàng, xem hàng hóa/hóa đơn, quản lý khách hàng. **Bắt buộc mật khẩu mạnh** (≥ 8 ký tự, có chữ và số, có chữ in hoa hoặc ký tự đặc biệt, không chứa tên đăng nhập, không thuộc danh sách mật khẩu phổ biến), mật khẩu mã hóa scrypt, phiên đăng nhập 30 ngày, chặn dò mật khẩu theo IP và **tạm khóa từng tài khoản** sau 5 lần sai liên tiếp (chủ cửa hàng mở khóa được trong Thiết lập).
@@ -80,7 +86,7 @@ scripts/windows/   Tự khởi động, dừng, cập nhật MedPOS trên Window
 ```
 
 ## Hướng phát triển tiếp
-- Nhiều chi nhánh
+- Chuyển hàng giữa các chi nhánh (nếu sau này các chi nhánh dùng chung mặt hàng)
 - Liên thông Cổng dược quốc gia, đơn thuốc điện tử
 - Kiểm kho, trả hàng nhập, trả hàng bán, sổ quỹ
 - Quét mã vạch bằng camera, ứng dụng di động

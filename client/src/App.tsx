@@ -1,5 +1,5 @@
 import { Link, NavLink, Navigate, Outlet, Route, Routes } from 'react-router-dom';
-import { AdminOnly, AuthGate, useAuth, UserMenu } from './components/auth';
+import { AdminOnly, AuthGate, BranchSwitcher, RequireBranch, useAuth, UserMenu } from './components/auth';
 import { Logo } from './components/Logo';
 import { ToastHost } from './components/ui';
 import Customers from './pages/Customers';
@@ -14,7 +14,7 @@ import Settings from './pages/Settings';
 import Suppliers from './pages/Suppliers';
 
 function Layout() {
-  const { isAdmin } = useAuth();
+  const { isAdmin, branchId } = useAuth();
   const links: [string, string, boolean][] = [
     ['/', 'Tổng quan', true],
     ['/products', 'Hàng hóa', false],
@@ -38,10 +38,12 @@ function Layout() {
               </NavLink>
             ))}
         </nav>
+        <BranchSwitcher />
         <Link to="/pos" className="pos-btn">🛒 Bán hàng</Link>
         <UserMenu />
       </header>
-      <main className="page">
+      {/* key theo chi nhánh: đổi chi nhánh thì các trang tải lại dữ liệu */}
+      <main className="page" key={branchId ?? 'all'}>
         <Outlet />
       </main>
     </>
@@ -49,6 +51,22 @@ function Layout() {
 }
 
 const admin = (el: JSX.Element) => <AdminOnly>{el}</AdminOnly>;
+
+/** Màn hình bán hàng: luôn gắn với 1 chi nhánh; đổi chi nhánh thì làm mới giỏ hàng */
+function POSPage() {
+  const { branchId } = useAuth();
+  if (!branchId) {
+    return (
+      <div className="pos">
+        <header className="topbar">
+          <Link to="/" className="pos-btn" style={{ background: 'rgba(255,255,255,.15)', color: '#fff' }}>← Quản lý</Link>
+        </header>
+        <RequireBranch action="bán hàng">{null}</RequireBranch>
+      </div>
+    );
+  }
+  return <POS key={branchId} />;
+}
 
 export default function App() {
   return (
@@ -59,14 +77,14 @@ export default function App() {
             <Route index element={admin(<Dashboard />)} />
             <Route path="products" element={<Products />} />
             <Route path="purchases" element={admin(<Purchases />)} />
-            <Route path="purchases/new" element={admin(<PurchaseForm />)} />
+            <Route path="purchases/new" element={admin(<RequireBranch action="nhập hàng"><PurchaseForm /></RequireBranch>)} />
             <Route path="invoices" element={<Invoices />} />
             <Route path="customers" element={<Customers />} />
             <Route path="suppliers" element={admin(<Suppliers />)} />
             <Route path="reports" element={admin(<Reports />)} />
             <Route path="settings" element={admin(<Settings />)} />
           </Route>
-          <Route path="pos" element={<POS />} />
+          <Route path="pos" element={<POSPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </AuthGate>

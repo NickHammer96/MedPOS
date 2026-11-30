@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, Customer, fmtDateTime, Invoice, money, PAYMENT_LABEL, Product, qty } from '../api';
-import { useAuth, UserMenu } from '../components/auth';
+import { BranchSwitcher, useAuth, UserMenu } from '../components/auth';
 import { Logo } from '../components/Logo';
 import { Autocomplete, ExpiryBadge, Modal, toast } from '../components/ui';
 
@@ -19,7 +19,7 @@ function unitOptions(p: Product) {
 }
 
 export default function POS() {
-  const { isAdmin } = useAuth();
+  const { isAdmin, branchId } = useAuth();
   const [lines, setLines] = useState<Line[]>([]);
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [discount, setDiscount] = useState(0);
@@ -74,6 +74,7 @@ export default function POS() {
     setError('');
     try {
       const inv = await api.post<Invoice>('/invoices', {
+        branch_id: branchId,
         customer_id: customer?.id,
         discount,
         paid: customerPays,
@@ -128,6 +129,7 @@ export default function POS() {
           )}
         />
         <div style={{ marginLeft: 'auto', display: 'flex', gap: 8, alignItems: 'center' }}>
+          <BranchSwitcher allowAll={false} />
           <Link to="/invoices" className="pos-btn" style={{ background: 'rgba(255,255,255,.15)', color: '#fff' }}>Hóa đơn</Link>
           <Link to={isAdmin ? '/' : '/products'} className="pos-btn" style={{ background: 'rgba(255,255,255,.15)', color: '#fff' }}>← Quản lý</Link>
           <UserMenu />
@@ -340,7 +342,10 @@ export function ReceiptBody({ invoice, print }: { invoice: Invoice; print?: bool
     <div>
       {print && (
         <div style={{ textAlign: 'center', marginBottom: 8 }}>
-          <b>NHÀ THUỐC</b><br />HÓA ĐƠN BÁN HÀNG<br />{invoice.code} · {fmtDateTime(invoice.created_at)}
+          <b>{(invoice.branch_name || 'Nhà thuốc').toUpperCase()}</b>
+          {invoice.branch_address && <><br />{invoice.branch_address}</>}
+          {invoice.branch_phone && <><br />ĐT: {invoice.branch_phone}</>}
+          <br />HÓA ĐƠN BÁN HÀNG<br />{invoice.code} · {fmtDateTime(invoice.created_at)}
         </div>
       )}
       <div style={{ marginBottom: 8 }}>

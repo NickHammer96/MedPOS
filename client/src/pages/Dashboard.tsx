@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { fmtDate, fmtDateTime, money, qty, todayISO } from '../api';
+import { useAuth } from '../components/auth';
 import { BarChart, useFetch } from '../components/ui';
 
 interface DashboardData {
@@ -7,10 +8,10 @@ interface DashboardData {
   yesterday: { invoices: number; revenue: number; profit: number };
   last7: { date: string; revenue: number; profit: number }[];
   topProducts: { id: number; name: string; qty: number; base_unit: string; revenue: number }[];
-  expiring: { id: number; lot_no: string; expiry_date: string; quantity: number; name: string; base_unit: string; days_left: number }[];
-  lowStock: { id: number; name: string; base_unit: string; min_stock: number; stock: number }[];
-  recent: { id: number; code: string; total: number; created_at: string; status: string; customer_name: string | null }[];
-  counts: { products: number; customers: number };
+  expiring: { id: number; lot_no: string; expiry_date: string; quantity: number; name: string; base_unit: string; days_left: number; branch_name: string }[];
+  lowStock: { id: number; name: string; base_unit: string; min_stock: number; stock: number; branch_name: string }[];
+  recent: { id: number; code: string; total: number; created_at: string; status: string; customer_name: string | null; branch_name: string }[];
+  byBranch: { id: number; name: string; today_revenue: number; today_invoices: number; revenue_30d: number; profit_30d: number }[];
   expiryWarnDays: number;
 }
 
@@ -25,6 +26,8 @@ function Change({ now, prev }: { now: number; prev: number }) {
 }
 
 export default function Dashboard() {
+  const { branchId, branchName, setBranch } = useAuth();
+  const all = !branchId;
   const { data, error } = useFetch<DashboardData>('/dashboard');
   if (error) return <div className="alert">{error}</div>;
   if (!data) return <div className="muted">Đang tải...</div>;
@@ -33,7 +36,7 @@ export default function Dashboard() {
   return (
     <>
       <div className="page-head">
-        <h1>Tổng quan</h1>
+        <h1>Tổng quan <span className="muted" style={{ fontSize: 15, fontWeight: 500 }}>· {branchName}</span></h1>
         <span className="muted">Hôm nay {fmtDate(todayISO())}</span>
       </div>
 
@@ -71,6 +74,31 @@ export default function Dashboard() {
           </div>
         </div>
       </div>
+
+      {all && data.byBranch.length > 0 && (
+        <div className="card" style={{ marginBottom: 16 }}>
+          <h2>So sánh chi nhánh</h2>
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr><th>Chi nhánh</th><th className="r">Doanh thu hôm nay</th><th className="r">HĐ hôm nay</th><th className="r">Doanh thu 30 ngày</th><th className="r">Lợi nhuận 30 ngày</th><th /></tr>
+              </thead>
+              <tbody>
+                {data.byBranch.map((b) => (
+                  <tr key={b.id}>
+                    <td className="bold">🏪 {b.name}</td>
+                    <td className="r bold">{money(b.today_revenue)}</td>
+                    <td className="r">{b.today_invoices}</td>
+                    <td className="r">{money(b.revenue_30d)}</td>
+                    <td className="r up">{money(b.profit_30d)}</td>
+                    <td className="r"><button className="btn sm" onClick={() => setBranch(String(b.id))}>Xem chi tiết</button></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-main" style={{ marginBottom: 16 }}>
         <div className="card">
@@ -119,7 +147,7 @@ export default function Dashboard() {
                 {data.expiring.length === 0 && <tr><td colSpan={4} className="empty">Không có lô nào sắp hết hạn 👍</td></tr>}
                 {data.expiring.map((b) => (
                   <tr key={b.id}>
-                    <td>{b.name}</td>
+                    <td>{b.name}{all && <div className="small muted">{b.branch_name}</div>}</td>
                     <td>{b.lot_no}</td>
                     <td>
                       <span className={`badge ${b.days_left < 0 ? 'red' : 'yellow'}`}>
@@ -145,7 +173,7 @@ export default function Dashboard() {
                 {data.lowStock.length === 0 && <tr><td colSpan={3} className="empty">Tồn kho đủ 👍</td></tr>}
                 {data.lowStock.map((p) => (
                   <tr key={p.id}>
-                    <td>{p.name}</td>
+                    <td>{p.name}{all && <div className="small muted">{p.branch_name}</div>}</td>
                     <td className="r"><span className={`badge ${p.stock === 0 ? 'red' : 'yellow'}`}>{qty(p.stock)} {p.base_unit}</span></td>
                     <td className="r muted">{qty(p.min_stock)}</td>
                   </tr>
@@ -168,7 +196,7 @@ export default function Dashboard() {
                 <span className="bold">{r.customer_name || 'Khách lẻ'}</span> vừa mua hóa đơn{' '}
                 <span style={{ color: 'var(--accent)' }}>{r.code}</span>
                 {r.status === 'cancelled' && <span className="badge red" style={{ marginLeft: 6 }}>Đã hủy</span>}
-                <div className="small muted">{fmtDateTime(r.created_at)}</div>
+                <div className="small muted">{fmtDateTime(r.created_at)}{all && ` · ${r.branch_name}`}</div>
               </div>
               <div className="bold">{money(r.total)}</div>
             </div>

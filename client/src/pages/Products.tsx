@@ -13,7 +13,9 @@ const FILTERS: [string, string][] = [
 ];
 
 export default function Products() {
-  const { isAdmin } = useAuth();
+  const { isAdmin, branchId, branchName } = useAuth();
+  const showBranch = isAdmin && !branchId;
+  const cols = 7 + (isAdmin ? 1 : 0) + (showBranch ? 1 : 0);
   const [params, setParams] = useSearchParams();
   const filter = params.get('filter') || '';
   const [q, setQ] = useState('');
@@ -29,7 +31,7 @@ export default function Products() {
   return (
     <>
       <div className="page-head">
-        <h1>Hàng hóa</h1>
+        <h1>Hàng hóa <span className="muted" style={{ fontSize: 15, fontWeight: 500 }}>· {branchName}</span></h1>
         {isAdmin && <button className="btn primary" onClick={() => setEditing('new')}>+ Thêm hàng hóa</button>}
       </div>
 
@@ -56,6 +58,7 @@ export default function Products() {
               <tr>
                 <th>Mã hàng</th>
                 <th>Tên hàng</th>
+                {showBranch && <th>Chi nhánh</th>}
                 <th>Nhóm</th>
                 <th>ĐVT</th>
                 <th className="r">Giá bán</th>
@@ -65,7 +68,7 @@ export default function Products() {
               </tr>
             </thead>
             <tbody>
-              {products?.length === 0 && <tr><td colSpan={8} className="empty">Không có hàng hóa phù hợp</td></tr>}
+              {products?.length === 0 && <tr><td colSpan={cols} className="empty">Không có hàng hóa phù hợp</td></tr>}
               {products?.map((p) => (
                 <Fragment key={p.id}>
                   <tr className={`clickable ${expanded === p.id ? 'selected' : ''}`} onClick={() => setExpanded(expanded === p.id ? null : p.id)}>
@@ -77,6 +80,7 @@ export default function Products() {
                         {p.requires_prescription ? <span className="badge blue" style={{ marginLeft: 6 }}>Kê đơn</span> : null}
                       </div>
                     </td>
+                    {showBranch && <td className="nowrap">{p.branch_name}</td>}
                     <td>{p.category_name || '—'}</td>
                     <td>{p.base_unit}</td>
                     <td className="r">{money(p.sale_price)}</td>
@@ -89,7 +93,7 @@ export default function Products() {
                   </tr>
                   {expanded === p.id && (
                     <tr>
-                      <td colSpan={isAdmin ? 8 : 7} className="detail">
+                      <td colSpan={cols} className="detail">
                         <ProductDetail id={p.id} onEdit={(full) => setEditing(full)} onDeleted={() => { setExpanded(null); reload(); }} />
                       </td>
                     </tr>
@@ -172,6 +176,8 @@ function ProductForm(props: {
   onSaved: () => void;
 }) {
   const p = props.product;
+  const { branchId, branches } = useAuth();
+  const [productBranch, setProductBranch] = useState<string>(p ? String(p.branch_id) : branchId ? String(branchId) : '');
   const [f, setF] = useState({
     code: p?.code || '',
     barcode: p?.barcode || '',
@@ -203,7 +209,8 @@ function ProductForm(props: {
     setSaving(true);
     setError('');
     try {
-      const body = { ...f, units };
+      if (!p && !productBranch) throw new Error('Vui lòng chọn chi nhánh cho hàng hóa');
+      const body = { ...f, units, branch_id: Number(productBranch) };
       if (p) await api.put(`/products/${p.id}`, body);
       else await api.post('/products', body);
       toast(p ? 'Đã cập nhật hàng hóa' : 'Đã thêm hàng hóa');
@@ -229,6 +236,17 @@ function ProductForm(props: {
     >
       {error && <div className="alert">{error}</div>}
       <div className="form-grid">
+        <div className="field full">
+          <label>Chi nhánh *</label>
+          {p || branchId ? (
+            <div className="bold" style={{ padding: '6px 0' }}>🏪 {branches.find((b) => String(b.id) === productBranch)?.name}</div>
+          ) : (
+            <select className="select" value={productBranch} onChange={(e) => setProductBranch(e.target.value)}>
+              <option value="">— Chọn nhà thuốc sẽ bán mặt hàng này —</option>
+              {branches.filter((b) => b.active).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+            </select>
+          )}
+        </div>
         <div className="field">
           <label>Mã hàng</label>
           <input className="input" value={f.code} disabled={!!p} placeholder="Tự động" onChange={(e) => set('code', e.target.value)} />

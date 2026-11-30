@@ -60,7 +60,15 @@ function startSession(req, res, userId) {
   setSessionCookie(req, res, token, SESSION_DAYS * 86400);
 }
 
-const publicUser = (u) => u && { id: u.id, username: u.username, full_name: u.full_name, role: u.role };
+const publicUser = (u) =>
+  u && {
+    id: u.id,
+    username: u.username,
+    full_name: u.full_name,
+    role: u.role,
+    branch_id: u.role === 'admin' ? null : u.branch_id,
+    branch_name: u.role === 'admin' || !u.branch_id ? null : db.prepare('SELECT name FROM branches WHERE id = ?').get(u.branch_id)?.name ?? null,
+  };
 
 /** Gắn req.user nếu cookie phiên hợp lệ */
 export function loadUser(req, res, next) {
@@ -209,16 +217,28 @@ authRouter.post('/change-password', requireAuth, (req, res) => {
 });
 
 // ---------- /api/users (chỉ chủ cửa hàng) ----------
-function createUser({ username, full_name, password, role }) {
+/** Nhân viên bắt buộc gắn với 1 chi nhánh đang hoạt động; chủ cửa hàng không gắn (xem được mọi chi nhánh) */
+function resolveUserBranch(role, branchId) {
+  if (role === 'admin') return null;
+  const id = Number(branchId);
+  if (!id || !db.prepare('SELECT 1 FROM branches WHERE id = ? AND active = 1').get(id)) {
+    throw new HttpError(400, 'Vui lòng chọn chi nhánh làm việc cho nhân viên');
+  }
+  return id;
+}
+
+function createUser({ username, full_name, password, role, branch_id }) {
   const name = String(username || '').trim();
   if (!/^[a-zA-Z0-9._-]{3,32}$/.test(name)) {
     throw new HttpError(400, 'Tên đăng nhập gồm 3–32 ký tự: chữ không dấu, số, dấu chấm, gạch dưới hoặc gạch ngang');
   }
   if (!String(full_name || '').trim()) throw new HttpError(400, 'Vui lòng nhập họ tên');
   if (db.prepare('SELECT 1 FROM users WHERE username = ?').get(name)) throw new HttpError(400, 'Tên đăng nhập đã tồn tại');
+  const r2 = role === 'admin' ? 'admin' : 'staff';
+  const branchId = resolveUserBranch(r2, branch_id);
   const r = db
-    .prepare('INSERT INTO users (username, full_name, password_hash, role) VALUES (?, ?, ?, ?)')
-    .run(name, String(full_name).trim(), hashPassword(checkPassword(password, name)), role === 'admin' ? 'admin' : 'staff');
+    .prepare('INSERT INTO users (username, full_name, password_hash, role, branch_id) VALUES (?, ?, ?, ?, ?)')
+    .run(name, String(full_name).trim(), hashPassword(checkPassword(password, name)), r2, branchId);
   return db.prepare('SELECT * FROM users WHERE id = ?').get(r.lastInsertRowid);
 }
 
@@ -230,7 +250,11 @@ usersRouter.use(requireAdmin);
 
 usersRouter.get('/', (req, res) => {
   const rows = db
-    .prepare('SELECT id, username, full_name, role, active, created_at, failed_attempts, locked_until FROM users ORDER BY id')
+    .prepare(
+      `SELECT u.id, u.username, u.full_name, u.role, u.active, u.created_at, u.failed_attempts, u.locked_until,
+         u.branch_id, b.name AS branch_name
+       FROM users u LEFT JOIN branches b ON b.id = u.branch_id ORDER BY u.id`
+    )
     .all();
   const now = Date.now();
   for (const r of rows) if (r.locked_until && r.locked_until <= now) r.locked_until = null;
@@ -256,7 +280,10 @@ usersRouter.put('/:id', (req, res) => {
   if ((role !== 'admin' || !active) && u.role === 'admin' && activeAdmins(id) === 0) {
     throw new HttpError(400, 'Phải còn ít nhất một tài khoản chủ cửa hàng đang hoạt động');
   }
-  db.prepare('UPDATE users SET full_name = ?, role = ?, active = ? WHERE id = ?').run(fullName, role, active, id);
+  const branchId = resolveUserBranch(role, req.body.branch_id);
+  db.prepare('UPDATE users SET full_name = ?, role = ?, active = ?, branch_id = ? WHERE id = ?').run(fullName, role, active, branchId, id);
+  // Đổi chi nhánh hoặc vai trò → đăng xuất để áp dụng quyền mới
+  if (u.branch_id !== branchId || u.role !== role) db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id);
   if (req.body.password) {
     db.prepare('UPDATE users SET password_hash = ?, failed_attempts = 0, locked_until = NULL WHERE id = ?')
       .run(hashPassword(checkPassword(req.body.password, u.username)), id);

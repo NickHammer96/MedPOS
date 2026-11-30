@@ -23,6 +23,8 @@ export const createInvoice = db.transaction((input) => {
   const items = Array.isArray(input.items) ? input.items : [];
   if (items.length === 0) throw new HttpError(400, 'Hóa đơn chưa có hàng hóa');
 
+  const branchId = Number(input.branch_id);
+  if (!branchId) throw new HttpError(400, 'Chưa chọn chi nhánh bán hàng');
   const createdAt = input.created_at || nowLocal();
   const saleDate = createdAt.slice(0, 10);
   const code = nextCode('invoices', 'HD');
@@ -34,10 +36,10 @@ export const createInvoice = db.transaction((input) => {
 
   const inv = db
     .prepare(
-      `INSERT INTO invoices (code, customer_id, subtotal, discount, total, paid, payment_method, note, created_at, user_id)
-       VALUES (?, ?, 0, 0, 0, 0, ?, ?, ?, ?)`
+      `INSERT INTO invoices (code, customer_id, subtotal, discount, total, paid, payment_method, note, created_at, user_id, branch_id)
+       VALUES (?, ?, 0, 0, 0, 0, ?, ?, ?, ?, ?)`
     )
-    .run(code, customerId, input.payment_method || 'cash', input.note || null, createdAt, input.user_id || null);
+    .run(code, customerId, input.payment_method || 'cash', input.note || null, createdAt, input.user_id || null, branchId);
   const invoiceId = inv.lastInsertRowid;
 
   const insItem = db.prepare(
@@ -58,8 +60,8 @@ export const createInvoice = db.transaction((input) => {
   let costTotal = 0;
 
   for (const it of items) {
-    const product = db.prepare('SELECT * FROM products WHERE id = ? AND active = 1').get(it.product_id);
-    if (!product) throw new HttpError(400, 'Hàng hóa không tồn tại');
+    const product = db.prepare('SELECT * FROM products WHERE id = ? AND active = 1 AND branch_id = ?').get(it.product_id, branchId);
+    if (!product) throw new HttpError(400, 'Hàng hóa không tồn tại ở chi nhánh này');
     const quantity = num(it.quantity, 'số lượng');
     if (quantity <= 0) throw new HttpError(400, `Số lượng của ${product.name} phải lớn hơn 0`);
     const factor = getUnitFactor(product, it.unit_name);
@@ -131,9 +133,10 @@ export const cancelInvoice = db.transaction((id) => {
 export function getInvoice(id) {
   const inv = db
     .prepare(
-      `SELECT i.*, c.name AS customer_name, c.phone AS customer_phone, u.full_name AS seller_name
+      `SELECT i.*, c.name AS customer_name, c.phone AS customer_phone, u.full_name AS seller_name,
+         br.name AS branch_name, br.address AS branch_address, br.phone AS branch_phone
        FROM invoices i LEFT JOIN customers c ON c.id = i.customer_id
-       LEFT JOIN users u ON u.id = i.user_id WHERE i.id = ?`
+       LEFT JOIN users u ON u.id = i.user_id LEFT JOIN branches br ON br.id = i.branch_id WHERE i.id = ?`
     )
     .get(id);
   if (!inv) throw new HttpError(404, 'Không tìm thấy hóa đơn');
@@ -156,11 +159,13 @@ export const createPurchase = db.transaction((input) => {
   const items = Array.isArray(input.items) ? input.items : [];
   if (items.length === 0) throw new HttpError(400, 'Phiếu nhập chưa có hàng hóa');
 
+  const branchId = Number(input.branch_id);
+  if (!branchId) throw new HttpError(400, 'Chưa chọn chi nhánh nhập hàng');
   const createdAt = input.created_at || nowLocal();
   const code = nextCode('purchases', 'PN');
   const res = db
-    .prepare('INSERT INTO purchases (code, supplier_id, note, created_at, user_id) VALUES (?, ?, ?, ?, ?)')
-    .run(code, input.supplier_id || null, input.note || null, createdAt, input.user_id || null);
+    .prepare('INSERT INTO purchases (code, supplier_id, note, created_at, user_id, branch_id) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(code, input.supplier_id || null, input.note || null, createdAt, input.user_id || null, branchId);
   const purchaseId = res.lastInsertRowid;
 
   const insBatch = db.prepare(
@@ -174,8 +179,8 @@ export const createPurchase = db.transaction((input) => {
 
   let total = 0;
   for (const it of items) {
-    const product = db.prepare('SELECT * FROM products WHERE id = ?').get(it.product_id);
-    if (!product) throw new HttpError(400, 'Hàng hóa không tồn tại');
+    const product = db.prepare('SELECT * FROM products WHERE id = ? AND branch_id = ?').get(it.product_id, branchId);
+    if (!product) throw new HttpError(400, 'Hàng hóa không tồn tại ở chi nhánh này');
     const lot = String(it.lot_no || '').trim();
     if (!lot) throw new HttpError(400, `Chưa nhập số lô cho "${product.name}"`);
     const quantity = num(it.quantity, 'số lượng');
@@ -200,9 +205,9 @@ export const createPurchase = db.transaction((input) => {
 export function getPurchase(id) {
   const p = db
     .prepare(
-      `SELECT p.*, s.name AS supplier_name, u.full_name AS user_name FROM purchases p
+      `SELECT p.*, s.name AS supplier_name, u.full_name AS user_name, br.name AS branch_name FROM purchases p
        LEFT JOIN suppliers s ON s.id = p.supplier_id
-       LEFT JOIN users u ON u.id = p.user_id WHERE p.id = ?`
+       LEFT JOIN users u ON u.id = p.user_id LEFT JOIN branches br ON br.id = p.branch_id WHERE p.id = ?`
     )
     .get(id);
   if (!p) throw new HttpError(404, 'Không tìm thấy phiếu nhập');

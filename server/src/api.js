@@ -1,5 +1,6 @@
 import express from 'express';
 import { requireAdmin } from './auth.js';
+import { assertBranch, branchScope, writeBranch } from './branch.js';
 import { db, HttpError, nextCode } from './db.js';
 import {
   cancelInvoice, createInvoice, createPurchase, getInvoice, getPurchase,
@@ -19,7 +20,7 @@ function required(value, label) {
   return String(value).trim();
 }
 
-// ---------- Danh mục ----------
+// ---------- Danh mục (dùng chung) ----------
 api.get('/categories', (req, res) => {
   res.json(db.prepare('SELECT * FROM categories ORDER BY name').all());
 });
@@ -29,14 +30,15 @@ api.post('/categories', requireAdmin, (req, res) => {
   res.json(db.prepare('SELECT * FROM categories WHERE name = ?').get(name) ?? { id: r.lastInsertRowid, name });
 });
 
-// ---------- Hàng hóa ----------
+// ---------- Hàng hóa (theo chi nhánh) ----------
 const PRODUCT_SELECT = `
-  SELECT p.*, c.name AS category_name,
+  SELECT p.*, c.name AS category_name, br.name AS branch_name,
     COALESCE(SUM(CASE WHEN b.expiry_date IS NULL OR b.expiry_date >= @today THEN b.quantity END), 0) AS stock,
     COALESCE(SUM(CASE WHEN b.expiry_date < @today THEN b.quantity END), 0) AS expired_stock,
     MIN(CASE WHEN b.quantity > 0 AND (b.expiry_date IS NULL OR b.expiry_date >= @today) THEN b.expiry_date END) AS nearest_expiry
   FROM products p
   LEFT JOIN categories c ON c.id = p.category_id
+  LEFT JOIN branches br ON br.id = p.branch_id
   LEFT JOIN batches b ON b.product_id = p.id
 `;
 
@@ -52,7 +54,10 @@ function hideCost(req, products) {
 
 function attachUnits(products) {
   if (products.length === 0) return products;
-  const units = db.prepare('SELECT * FROM product_units ORDER BY factor').all();
+  const ids = products.map((p) => p.id);
+  const units = db
+    .prepare(`SELECT * FROM product_units WHERE product_id IN (${ids.map(() => '?').join(',')}) ORDER BY factor`)
+    .all(...ids);
   const map = new Map();
   for (const u of units) {
     if (!map.has(u.product_id)) map.set(u.product_id, []);
@@ -62,10 +67,17 @@ function attachUnits(products) {
   return products;
 }
 
+function loadProduct(req, id) {
+  const p = db.prepare('SELECT id, branch_id FROM products WHERE id = ?').get(id);
+  if (!p) throw new HttpError(404, 'Không tìm thấy hàng hóa');
+  assertBranch(req, p.branch_id, 'Không tìm thấy hàng hóa');
+  return p;
+}
+
 api.get('/products', (req, res) => {
   const { q, category_id, filter } = req.query;
-  const where = ['p.active = 1'];
-  const params = { today: today(), warn: `+${EXPIRY_WARN_DAYS} day` };
+  const where = ['p.active = 1', '(@branch IS NULL OR p.branch_id = @branch)'];
+  const params = { today: today(), warn: `+${EXPIRY_WARN_DAYS} day`, branch: branchScope(req) };
   if (q) {
     where.push('(p.name LIKE @q OR p.code LIKE @q OR p.barcode LIKE @q OR p.active_ingredient LIKE @q)');
     params.q = like(q);
@@ -76,7 +88,7 @@ api.get('/products', (req, res) => {
   }
   let having = '';
   if (filter === 'low') having = 'HAVING stock <= p.min_stock';
-  if (filter === 'expiring') having = "HAVING nearest_expiry <= date(@today, @warn)";
+  if (filter === 'expiring') having = 'HAVING nearest_expiry <= date(@today, @warn)';
   if (filter === 'expired') having = 'HAVING expired_stock > 0';
   if (filter === 'instock') having = 'HAVING stock > 0';
 
@@ -87,8 +99,8 @@ api.get('/products', (req, res) => {
 });
 
 api.get('/products/:id', (req, res) => {
+  loadProduct(req, Number(req.params.id));
   const p = db.prepare(`${PRODUCT_SELECT} WHERE p.id = @id GROUP BY p.id`).get({ id: Number(req.params.id), today: today() });
-  if (!p) throw new HttpError(404, 'Không tìm thấy hàng hóa');
   attachUnits([p]);
   p.batches = db
     .prepare('SELECT * FROM batches WHERE product_id = ? AND quantity > 0 ORDER BY expiry_date IS NULL, expiry_date')
@@ -128,6 +140,7 @@ function productFields(b) {
 }
 
 api.post('/products', requireAdmin, (req, res) => {
+  const branchId = writeBranch(req, req.body.branch_id);
   const f = productFields(req.body);
   const code = String(req.body.code || '').trim() || nextCode('products', 'SP');
   if (db.prepare('SELECT 1 FROM products WHERE code = ?').get(code)) throw new HttpError(400, `Mã hàng ${code} đã tồn tại`);
@@ -135,11 +148,11 @@ api.post('/products', requireAdmin, (req, res) => {
     const r = db
       .prepare(
         `INSERT INTO products (code, barcode, name, active_ingredient, manufacturer, registration_no, category_id,
-           base_unit, cost_price, sale_price, min_stock, requires_prescription)
+           base_unit, cost_price, sale_price, min_stock, requires_prescription, branch_id)
          VALUES (@code, @barcode, @name, @active_ingredient, @manufacturer, @registration_no, @category_id,
-           @base_unit, @cost_price, @sale_price, @min_stock, @requires_prescription)`
+           @base_unit, @cost_price, @sale_price, @min_stock, @requires_prescription, @branch_id)`
       )
-      .run({ ...f, code });
+      .run({ ...f, code, branch_id: branchId });
     saveUnits(r.lastInsertRowid, req.body.units);
     return r.lastInsertRowid;
   })();
@@ -148,7 +161,7 @@ api.post('/products', requireAdmin, (req, res) => {
 
 api.put('/products/:id', requireAdmin, (req, res) => {
   const id = Number(req.params.id);
-  if (!db.prepare('SELECT 1 FROM products WHERE id = ?').get(id)) throw new HttpError(404, 'Không tìm thấy hàng hóa');
+  loadProduct(req, id);
   const f = productFields(req.body);
   db.transaction(() => {
     db.prepare(
@@ -162,11 +175,13 @@ api.put('/products/:id', requireAdmin, (req, res) => {
 });
 
 api.delete('/products/:id', requireAdmin, (req, res) => {
-  db.prepare('UPDATE products SET active = 0 WHERE id = ?').run(Number(req.params.id));
+  const id = Number(req.params.id);
+  loadProduct(req, id);
+  db.prepare('UPDATE products SET active = 0 WHERE id = ?').run(id);
   res.json({ ok: true });
 });
 
-// ---------- Khách hàng ----------
+// ---------- Khách hàng (dùng chung) ----------
 api.get('/customers', (req, res) => {
   const q = req.query.q;
   const rows = q
@@ -177,7 +192,12 @@ api.get('/customers', (req, res) => {
 api.get('/customers/:id', (req, res) => {
   const c = db.prepare('SELECT * FROM customers WHERE id = ?').get(Number(req.params.id));
   if (!c) throw new HttpError(404, 'Không tìm thấy khách hàng');
-  c.invoices = db.prepare('SELECT * FROM invoices WHERE customer_id = ? ORDER BY id DESC LIMIT 50').all(c.id);
+  c.invoices = db
+    .prepare(
+      `SELECT i.*, br.name AS branch_name FROM invoices i LEFT JOIN branches br ON br.id = i.branch_id
+       WHERE i.customer_id = @id AND (@branch IS NULL OR i.branch_id = @branch) ORDER BY i.id DESC LIMIT 50`
+    )
+    .all({ id: c.id, branch: branchScope(req) });
   res.json(c);
 });
 api.post('/customers', (req, res) => {
@@ -195,16 +215,16 @@ api.put('/customers/:id', (req, res) => {
   res.json(db.prepare('SELECT * FROM customers WHERE id = ?').get(Number(req.params.id)));
 });
 
-// ---------- Nhà cung cấp ----------
+// ---------- Nhà cung cấp (dùng chung, chỉ chủ cửa hàng) ----------
 api.get('/suppliers', requireAdmin, (req, res) => {
   const rows = db
     .prepare(
       `SELECT s.*, COALESCE(SUM(p.total), 0) AS total_purchased, COALESCE(SUM(p.total - p.paid), 0) AS debt
-       FROM suppliers s LEFT JOIN purchases p ON p.supplier_id = s.id
+       FROM suppliers s LEFT JOIN purchases p ON p.supplier_id = s.id AND (@branch IS NULL OR p.branch_id = @branch)
        WHERE (@q IS NULL OR s.name LIKE @q OR s.phone LIKE @q OR s.code LIKE @q)
        GROUP BY s.id ORDER BY s.name`
     )
-    .all({ q: req.query.q ? like(req.query.q) : null });
+    .all({ q: req.query.q ? like(req.query.q) : null, branch: branchScope(req) });
   res.json(rows);
 });
 api.post('/suppliers', requireAdmin, (req, res) => {
@@ -222,102 +242,142 @@ api.put('/suppliers/:id', requireAdmin, (req, res) => {
   res.json(db.prepare('SELECT * FROM suppliers WHERE id = ?').get(Number(req.params.id)));
 });
 
-// ---------- Hóa đơn ----------
+// ---------- Hóa đơn (theo chi nhánh) ----------
 api.get('/invoices', (req, res) => {
   const { from, to, q, status } = req.query;
   const rows = db
     .prepare(
-      `SELECT i.*, c.name AS customer_name, u.full_name AS seller_name FROM invoices i
+      `SELECT i.*, c.name AS customer_name, u.full_name AS seller_name, br.name AS branch_name FROM invoices i
        LEFT JOIN customers c ON c.id = i.customer_id LEFT JOIN users u ON u.id = i.user_id
-       WHERE (@from IS NULL OR date(i.created_at) >= @from)
+       LEFT JOIN branches br ON br.id = i.branch_id
+       WHERE (@branch IS NULL OR i.branch_id = @branch)
+         AND (@from IS NULL OR date(i.created_at) >= @from)
          AND (@to IS NULL OR date(i.created_at) <= @to)
          AND (@status IS NULL OR i.status = @status)
          AND (@q IS NULL OR i.code LIKE @q OR c.name LIKE @q OR c.phone LIKE @q)
        ORDER BY i.id DESC LIMIT 500`
     )
-    .all({ from: from || null, to: to || null, status: status || null, q: q ? like(q) : null });
+    .all({ branch: branchScope(req), from: from || null, to: to || null, status: status || null, q: q ? like(q) : null });
   res.json(rows);
 });
-api.get('/invoices/:id', (req, res) => res.json(getInvoice(Number(req.params.id))));
-api.post('/invoices', (req, res) => res.json(createInvoice({ ...req.body, user_id: req.user.id })));
-api.post('/invoices/:id/cancel', requireAdmin, (req, res) => res.json(cancelInvoice(Number(req.params.id))));
+api.get('/invoices/:id', (req, res) => {
+  const inv = getInvoice(Number(req.params.id));
+  assertBranch(req, inv.branch_id, 'Không tìm thấy hóa đơn');
+  res.json(inv);
+});
+api.post('/invoices', (req, res) => {
+  const branchId = writeBranch(req, req.body.branch_id);
+  res.json(createInvoice({ ...req.body, branch_id: branchId, user_id: req.user.id }));
+});
+api.post('/invoices/:id/cancel', requireAdmin, (req, res) => {
+  const inv = getInvoice(Number(req.params.id));
+  assertBranch(req, inv.branch_id, 'Không tìm thấy hóa đơn');
+  res.json(cancelInvoice(inv.id));
+});
 
-// ---------- Nhập hàng ----------
+// ---------- Nhập hàng (theo chi nhánh, chỉ chủ cửa hàng) ----------
 api.get('/purchases', requireAdmin, (req, res) => {
   const { from, to, q } = req.query;
   const rows = db
     .prepare(
-      `SELECT p.*, s.name AS supplier_name FROM purchases p LEFT JOIN suppliers s ON s.id = p.supplier_id
-       WHERE (@from IS NULL OR date(p.created_at) >= @from)
+      `SELECT p.*, s.name AS supplier_name, br.name AS branch_name FROM purchases p
+       LEFT JOIN suppliers s ON s.id = p.supplier_id LEFT JOIN branches br ON br.id = p.branch_id
+       WHERE (@branch IS NULL OR p.branch_id = @branch)
+         AND (@from IS NULL OR date(p.created_at) >= @from)
          AND (@to IS NULL OR date(p.created_at) <= @to)
          AND (@q IS NULL OR p.code LIKE @q OR s.name LIKE @q)
        ORDER BY p.id DESC LIMIT 500`
     )
-    .all({ from: from || null, to: to || null, q: q ? like(q) : null });
+    .all({ branch: branchScope(req), from: from || null, to: to || null, q: q ? like(q) : null });
   res.json(rows);
 });
-api.get('/purchases/:id', requireAdmin, (req, res) => res.json(getPurchase(Number(req.params.id))));
-api.post('/purchases', requireAdmin, (req, res) => res.json(createPurchase({ ...req.body, user_id: req.user.id })));
+api.get('/purchases/:id', requireAdmin, (req, res) => {
+  const p = getPurchase(Number(req.params.id));
+  assertBranch(req, p.branch_id, 'Không tìm thấy phiếu nhập');
+  res.json(p);
+});
+api.post('/purchases', requireAdmin, (req, res) => {
+  const branchId = writeBranch(req, req.body.branch_id);
+  res.json(createPurchase({ ...req.body, branch_id: branchId, user_id: req.user.id }));
+});
 
 // ---------- Tổng quan ----------
 api.get('/dashboard', requireAdmin, (req, res) => {
   const t = today();
+  const branch = branchScope(req);
   const sumDay = db.prepare(
     `SELECT COUNT(*) AS invoices, COALESCE(SUM(total), 0) AS revenue, COALESCE(SUM(total - cost_total), 0) AS profit
-     FROM invoices WHERE status = 'completed' AND date(created_at) = ?`
+     FROM invoices WHERE status = 'completed' AND date(created_at) = @d AND (@branch IS NULL OR branch_id = @branch)`
   );
   const last7 = db
     .prepare(
       `WITH RECURSIVE days(d) AS (SELECT date(@t, '-6 day') UNION ALL SELECT date(d, '+1 day') FROM days WHERE d < @t)
        SELECT days.d AS date, COALESCE(SUM(i.total), 0) AS revenue, COALESCE(SUM(i.total - i.cost_total), 0) AS profit
        FROM days LEFT JOIN invoices i ON date(i.created_at) = days.d AND i.status = 'completed'
+         AND (@branch IS NULL OR i.branch_id = @branch)
        GROUP BY days.d ORDER BY days.d`
     )
-    .all({ t });
+    .all({ t, branch });
   const topProducts = db
     .prepare(
-      `SELECT p.id, p.name, SUM(ii.quantity * ii.factor) AS qty, p.base_unit, SUM(ii.amount) AS revenue
+      `SELECT p.id, p.name, SUM(ii.quantity * ii.factor) AS qty, p.base_unit, SUM(ii.amount) AS revenue, br.name AS branch_name
        FROM invoice_items ii JOIN invoices i ON i.id = ii.invoice_id JOIN products p ON p.id = ii.product_id
-       WHERE i.status = 'completed' AND date(i.created_at) >= date(?, '-29 day')
+       LEFT JOIN branches br ON br.id = p.branch_id
+       WHERE i.status = 'completed' AND date(i.created_at) >= date(@t, '-29 day') AND (@branch IS NULL OR i.branch_id = @branch)
        GROUP BY p.id ORDER BY revenue DESC LIMIT 5`
     )
-    .all(t);
+    .all({ t, branch });
   const expiring = db
     .prepare(
-      `SELECT b.id, b.lot_no, b.expiry_date, b.quantity, p.id AS product_id, p.name, p.base_unit,
+      `SELECT b.id, b.lot_no, b.expiry_date, b.quantity, p.id AS product_id, p.name, p.base_unit, br.name AS branch_name,
          CAST(julianday(b.expiry_date) - julianday(@t) AS INTEGER) AS days_left
-       FROM batches b JOIN products p ON p.id = b.product_id
+       FROM batches b JOIN products p ON p.id = b.product_id LEFT JOIN branches br ON br.id = p.branch_id
        WHERE p.active = 1 AND b.quantity > 0 AND b.expiry_date IS NOT NULL AND b.expiry_date <= date(@t, @warn)
+         AND (@branch IS NULL OR p.branch_id = @branch)
        ORDER BY b.expiry_date LIMIT 20`
     )
-    .all({ t, warn: `+${EXPIRY_WARN_DAYS} day` });
+    .all({ t, warn: `+${EXPIRY_WARN_DAYS} day`, branch });
   const lowStock = db
     .prepare(
-      `SELECT p.id, p.name, p.base_unit, p.min_stock,
+      `SELECT p.id, p.name, p.base_unit, p.min_stock, br.name AS branch_name,
          COALESCE(SUM(CASE WHEN b.expiry_date IS NULL OR b.expiry_date >= @t THEN b.quantity END), 0) AS stock
-       FROM products p LEFT JOIN batches b ON b.product_id = p.id
-       WHERE p.active = 1 GROUP BY p.id HAVING stock <= p.min_stock ORDER BY stock LIMIT 20`
+       FROM products p LEFT JOIN batches b ON b.product_id = p.id LEFT JOIN branches br ON br.id = p.branch_id
+       WHERE p.active = 1 AND (@branch IS NULL OR p.branch_id = @branch)
+       GROUP BY p.id HAVING stock <= p.min_stock ORDER BY stock LIMIT 20`
     )
-    .all({ t });
+    .all({ t, branch });
   const recent = db
     .prepare(
-      `SELECT i.id, i.code, i.total, i.created_at, i.status, c.name AS customer_name
-       FROM invoices i LEFT JOIN customers c ON c.id = i.customer_id ORDER BY i.id DESC LIMIT 8`
+      `SELECT i.id, i.code, i.total, i.created_at, i.status, c.name AS customer_name, br.name AS branch_name
+       FROM invoices i LEFT JOIN customers c ON c.id = i.customer_id LEFT JOIN branches br ON br.id = i.branch_id
+       WHERE (@branch IS NULL OR i.branch_id = @branch) ORDER BY i.id DESC LIMIT 8`
     )
-    .all();
+    .all({ branch });
+  // Khi xem tất cả: so sánh các chi nhánh (hôm nay và 30 ngày)
+  const byBranch = branch
+    ? []
+    : db
+        .prepare(
+          `SELECT br.id, br.name,
+             COALESCE(SUM(CASE WHEN date(i.created_at) = @t THEN i.total END), 0) AS today_revenue,
+             COUNT(CASE WHEN date(i.created_at) = @t THEN 1 END) AS today_invoices,
+             COALESCE(SUM(i.total), 0) AS revenue_30d,
+             COALESCE(SUM(i.total - i.cost_total), 0) AS profit_30d
+           FROM branches br LEFT JOIN invoices i ON i.branch_id = br.id AND i.status = 'completed'
+             AND date(i.created_at) >= date(@t, '-29 day')
+           WHERE br.active = 1 GROUP BY br.id ORDER BY br.id`
+        )
+        .all({ t });
 
   res.json({
-    today: sumDay.get(t),
-    yesterday: sumDay.get(db.prepare("SELECT date(?, '-1 day') AS d").get(t).d),
+    today: sumDay.get({ d: t, branch }),
+    yesterday: sumDay.get({ d: db.prepare("SELECT date(?, '-1 day') AS d").get(t).d, branch }),
     last7,
     topProducts,
     expiring,
     lowStock,
     recent,
-    counts: {
-      products: db.prepare('SELECT COUNT(*) AS n FROM products WHERE active = 1').get().n,
-      customers: db.prepare('SELECT COUNT(*) AS n FROM customers').get().n,
-    },
+    byBranch,
     expiryWarnDays: EXPIRY_WARN_DAYS,
   });
 });
@@ -326,28 +386,41 @@ api.get('/dashboard', requireAdmin, (req, res) => {
 api.get('/reports/sales', requireAdmin, (req, res) => {
   const to = req.query.to || today();
   const from = req.query.from || db.prepare("SELECT date(?, '-29 day') AS d").get(to).d;
+  const p = { from, to, branch: branchScope(req) };
   const byDay = db
     .prepare(
       `SELECT date(created_at) AS date, COUNT(*) AS invoices, SUM(subtotal) AS subtotal, SUM(discount) AS discount,
          SUM(total) AS revenue, SUM(cost_total) AS cost, SUM(total - cost_total) AS profit
-       FROM invoices WHERE status = 'completed' AND date(created_at) BETWEEN ? AND ?
+       FROM invoices WHERE status = 'completed' AND date(created_at) BETWEEN @from AND @to
+         AND (@branch IS NULL OR branch_id = @branch)
        GROUP BY date(created_at) ORDER BY date`
     )
-    .all(from, to);
+    .all(p);
   const byProduct = db
     .prepare(
-      `SELECT p.id, p.code, p.name, p.base_unit, SUM(ii.quantity * ii.factor) AS qty,
+      `SELECT pr.id, pr.code, pr.name, pr.base_unit, br.name AS branch_name, SUM(ii.quantity * ii.factor) AS qty,
          SUM(ii.amount) AS revenue, SUM(ii.cost_amount) AS cost, SUM(ii.amount - ii.cost_amount) AS profit
-       FROM invoice_items ii JOIN invoices i ON i.id = ii.invoice_id JOIN products p ON p.id = ii.product_id
-       WHERE i.status = 'completed' AND date(i.created_at) BETWEEN ? AND ?
-       GROUP BY p.id ORDER BY revenue DESC LIMIT 50`
+       FROM invoice_items ii JOIN invoices i ON i.id = ii.invoice_id JOIN products pr ON pr.id = ii.product_id
+       LEFT JOIN branches br ON br.id = pr.branch_id
+       WHERE i.status = 'completed' AND date(i.created_at) BETWEEN @from AND @to AND (@branch IS NULL OR i.branch_id = @branch)
+       GROUP BY pr.id ORDER BY revenue DESC LIMIT 50`
     )
-    .all(from, to);
+    .all(p);
   const byPayment = db
     .prepare(
       `SELECT payment_method, COUNT(*) AS invoices, SUM(total) AS revenue FROM invoices
-       WHERE status = 'completed' AND date(created_at) BETWEEN ? AND ? GROUP BY payment_method`
+       WHERE status = 'completed' AND date(created_at) BETWEEN @from AND @to AND (@branch IS NULL OR branch_id = @branch)
+       GROUP BY payment_method`
     )
-    .all(from, to);
-  res.json({ from, to, byDay, byProduct, byPayment });
+    .all(p);
+  const byBranch = db
+    .prepare(
+      `SELECT br.id, br.name, COUNT(i.id) AS invoices, COALESCE(SUM(i.total), 0) AS revenue,
+         COALESCE(SUM(i.cost_total), 0) AS cost, COALESCE(SUM(i.total - i.cost_total), 0) AS profit
+       FROM branches br LEFT JOIN invoices i ON i.branch_id = br.id AND i.status = 'completed'
+         AND date(i.created_at) BETWEEN @from AND @to
+       WHERE (@branch IS NULL OR br.id = @branch) GROUP BY br.id ORDER BY br.id`
+    )
+    .all(p);
+  res.json({ from, to, byDay, byProduct, byPayment, byBranch });
 });
