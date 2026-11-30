@@ -1,6 +1,8 @@
 import { createContext, FormEvent, ReactNode, useCallback, useContext, useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { api, User } from '../api';
+import { isStrong } from '../passwordPolicy';
+import { PasswordField } from './PasswordField';
 import { Modal, toast } from './ui';
 
 interface AuthState {
@@ -150,6 +152,7 @@ function SetupForm({ onDone }: { onDone: (u: User) => void }) {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (!isStrong(f.password, f.username)) return setError('Mật khẩu chưa đủ mạnh, hãy xem các điều kiện bên dưới ô mật khẩu');
     if (f.password !== f.confirm) return setError('Mật khẩu nhập lại không khớp');
     setBusy(true);
     setError('');
@@ -169,7 +172,7 @@ function SetupForm({ onDone }: { onDone: (u: User) => void }) {
         {error && <div className="alert">{error}</div>}
         <div className="field"><label>Họ tên</label><input className="input" autoFocus value={f.full_name} onChange={set('full_name')} /></div>
         <div className="field"><label>Tên đăng nhập</label><input className="input" autoComplete="username" placeholder="VD: chucuahang" value={f.username} onChange={set('username')} /></div>
-        <div className="field"><label>Mật khẩu (ít nhất 6 ký tự)</label><input className="input" type="password" autoComplete="new-password" value={f.password} onChange={set('password')} /></div>
+        <PasswordField label="Mật khẩu" value={f.password} onChange={(v) => setF({ ...f, password: v })} username={f.username} />
         <div className="field"><label>Nhập lại mật khẩu</label><input className="input" type="password" autoComplete="new-password" value={f.confirm} onChange={set('confirm')} /></div>
         <button className="btn primary lg" type="submit" disabled={busy}>{busy ? 'Đang tạo...' : 'Tạo tài khoản & bắt đầu'}</button>
       </form>
@@ -178,9 +181,11 @@ function SetupForm({ onDone }: { onDone: (u: User) => void }) {
 }
 
 export function ChangePasswordModal({ onClose }: { onClose: () => void }) {
+  const { user } = useAuth();
   const [f, setF] = useState({ current_password: '', new_password: '', confirm: '' });
   const [error, setError] = useState('');
   const save = async () => {
+    if (!isStrong(f.new_password, user.username)) return setError('Mật khẩu mới chưa đủ mạnh, hãy xem các điều kiện bên dưới');
     if (f.new_password !== f.confirm) return setError('Mật khẩu nhập lại không khớp');
     try {
       await api.post('/auth/change-password', f);
@@ -195,8 +200,8 @@ export function ChangePasswordModal({ onClose }: { onClose: () => void }) {
       {error && <div className="alert">{error}</div>}
       <div className="form-grid">
         <div className="field full"><label>Mật khẩu hiện tại</label><input className="input" type="password" autoFocus value={f.current_password} onChange={(e) => setF({ ...f, current_password: e.target.value })} /></div>
-        <div className="field"><label>Mật khẩu mới</label><input className="input" type="password" value={f.new_password} onChange={(e) => setF({ ...f, new_password: e.target.value })} /></div>
-        <div className="field"><label>Nhập lại mật khẩu mới</label><input className="input" type="password" value={f.confirm} onChange={(e) => setF({ ...f, confirm: e.target.value })} /></div>
+        <div className="full"><PasswordField label="Mật khẩu mới" value={f.new_password} onChange={(v) => setF({ ...f, new_password: v })} username={user.username} /></div>
+        <div className="field full"><label>Nhập lại mật khẩu mới</label><input className="input" type="password" value={f.confirm} onChange={(e) => setF({ ...f, confirm: e.target.value })} /></div>
       </div>
       <p className="small muted" style={{ marginTop: 12 }}>Sau khi đổi, tài khoản sẽ tự đăng xuất trên các thiết bị khác.</p>
     </Modal>

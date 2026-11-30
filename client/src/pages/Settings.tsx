@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { api, fmtDate, fmtDateTime, User } from '../api';
 import { useAuth } from '../components/auth';
+import { PasswordField } from '../components/PasswordField';
+import { isStrong } from '../passwordPolicy';
 import { Modal, toast, useFetch } from '../components/ui';
 
 interface BackupInfo {
@@ -102,6 +104,9 @@ function UserForm({ user, onClose, onSaved }: { user: User | null; onClose: () =
 
   const save = async () => {
     setError('');
+    if ((!user || f.password) && !isStrong(f.password, f.username)) {
+      return setError('Mật khẩu chưa đủ mạnh, hãy xem các điều kiện bên dưới ô mật khẩu');
+    }
     try {
       if (user) await api.put(`/users/${user.id}`, f);
       else await api.post('/users', f);
@@ -132,9 +137,16 @@ function UserForm({ user, onClose, onSaved }: { user: User | null; onClose: () =
             <option value="admin">Chủ cửa hàng</option>
           </select>
         </div>
-        <div className="field">
-          <label>{user ? 'Đặt lại mật khẩu (để trống nếu không đổi)' : 'Mật khẩu * (ít nhất 6 ký tự)'}</label>
-          <input className="input" type="password" autoComplete="new-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />
+        <div className="full">
+          <PasswordField
+            label={user ? 'Đặt lại mật khẩu (để trống nếu không đổi)' : 'Mật khẩu *'}
+            value={f.password}
+            onChange={(v) => setF({ ...f, password: v })}
+            username={f.username}
+            optional={!!user}
+            allowGenerate
+          />
+          {f.password && <p className="small muted" style={{ marginTop: 6 }}>Ghi lại mật khẩu này để đưa cho nhân viên. Nhân viên nên tự đổi mật khẩu sau lần đăng nhập đầu tiên.</p>}
         </div>
         {user && (
           <label className="check full">

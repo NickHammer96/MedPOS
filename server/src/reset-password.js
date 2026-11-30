@@ -3,6 +3,7 @@
 import './config.js';
 import { hashPassword } from './auth.js';
 import { db } from './db.js';
+import { passwordProblems } from './password-policy.js';
 
 const [username, password] = process.argv.slice(2);
 if (!username || !password) {
@@ -14,13 +15,14 @@ if (!username || !password) {
   }
   process.exit(1);
 }
-if (password.length < 6) {
-  console.error('Mật khẩu phải có ít nhất 6 ký tự.');
-  process.exit(1);
-}
-const u = db.prepare('SELECT id FROM users WHERE username = ?').get(username);
+const u = db.prepare('SELECT id, username FROM users WHERE username = ?').get(username);
 if (!u) {
   console.error(`Không tìm thấy tài khoản "${username}".`);
+  process.exit(1);
+}
+const problems = passwordProblems(password, u.username);
+if (problems.length) {
+  console.error(`Mật khẩu chưa đủ mạnh. Mật khẩu cần: ${problems.join('; ')}.`);
   process.exit(1);
 }
 db.prepare('UPDATE users SET password_hash = ?, active = 1, failed_attempts = 0, locked_until = NULL WHERE id = ?')

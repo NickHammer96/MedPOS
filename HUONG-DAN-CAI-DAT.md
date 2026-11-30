@@ -69,6 +69,8 @@ Khi thấy dòng `MedPOS dang chay tai http://localhost:4000` là xong. Từ gi�
    Vì lý do bảo mật, bước này chỉ làm được trên chính máy quầy, không làm được qua tên miền.
 3. Vào **Thiết lập → Tài khoản nhân viên** để tạo tài khoản cho từng nhân viên.
 
+Mật khẩu phải **đủ mạnh**: ít nhất 8 ký tự, có chữ và số, có chữ in hoa hoặc ký tự đặc biệt, không chứa tên đăng nhập, và không phải mật khẩu phổ biến như `Abc123456`. Khi gõ, các điều kiện sẽ hiện ✓ khi đạt. Lúc tạo tài khoản cho nhân viên, có thể bấm **🎲 Tạo mật khẩu ngẫu nhiên**.
+
 | Vai trò | Quyền |
 |---|---|
 | Chủ cửa hàng | Toàn quyền |

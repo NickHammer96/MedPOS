@@ -1,10 +1,10 @@
 import crypto from 'node:crypto';
 import express from 'express';
 import { db, HttpError } from './db.js';
+import { passwordProblems } from './password-policy.js';
 
 const COOKIE = 'medpos_sid';
 const SESSION_DAYS = 30;
-const MIN_PASSWORD = 6;
 
 // ---------- Mật khẩu ----------
 export function hashPassword(password) {
@@ -21,10 +21,12 @@ function verifyPassword(password, stored) {
   return crypto.timingSafeEqual(expected, actual);
 }
 
-function checkPassword(password) {
-  if (typeof password !== 'string' || password.length < MIN_PASSWORD) {
-    throw new HttpError(400, `Mật khẩu phải có ít nhất ${MIN_PASSWORD} ký tự`);
-  }
+/** Kiểm tra mật khẩu mạnh; báo lỗi liệt kê các điều kiện chưa đạt */
+export function checkPassword(password, username) {
+  if (typeof password !== 'string') throw new HttpError(400, 'Vui lòng nhập mật khẩu');
+  if (password.length > 128) throw new HttpError(400, 'Mật khẩu tối đa 128 ký tự');
+  const problems = passwordProblems(password, username);
+  if (problems.length) throw new HttpError(400, `Mật khẩu chưa đủ mạnh. Mật khẩu cần: ${problems.join('; ')}.`);
   return password;
 }
 
@@ -199,7 +201,7 @@ authRouter.post('/change-password', requireAuth, (req, res) => {
   if (!verifyPassword(String(current_password || ''), req.user.password_hash)) {
     throw new HttpError(400, 'Mật khẩu hiện tại không đúng');
   }
-  db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hashPassword(checkPassword(new_password)), req.user.id);
+  db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hashPassword(checkPassword(new_password, req.user.username)), req.user.id);
   // Đăng xuất mọi thiết bị khác
   const token = parseCookies(req.headers.cookie)[COOKIE];
   db.prepare('DELETE FROM sessions WHERE user_id = ? AND id != ?').run(req.user.id, sha256(token || ''));
@@ -216,7 +218,7 @@ function createUser({ username, full_name, password, role }) {
   if (db.prepare('SELECT 1 FROM users WHERE username = ?').get(name)) throw new HttpError(400, 'Tên đăng nhập đã tồn tại');
   const r = db
     .prepare('INSERT INTO users (username, full_name, password_hash, role) VALUES (?, ?, ?, ?)')
-    .run(name, String(full_name).trim(), hashPassword(checkPassword(password)), role === 'admin' ? 'admin' : 'staff');
+    .run(name, String(full_name).trim(), hashPassword(checkPassword(password, name)), role === 'admin' ? 'admin' : 'staff');
   return db.prepare('SELECT * FROM users WHERE id = ?').get(r.lastInsertRowid);
 }
 
@@ -257,7 +259,7 @@ usersRouter.put('/:id', (req, res) => {
   db.prepare('UPDATE users SET full_name = ?, role = ?, active = ? WHERE id = ?').run(fullName, role, active, id);
   if (req.body.password) {
     db.prepare('UPDATE users SET password_hash = ?, failed_attempts = 0, locked_until = NULL WHERE id = ?')
-      .run(hashPassword(checkPassword(req.body.password)), id);
+      .run(hashPassword(checkPassword(req.body.password, u.username)), id);
   }
   if (!active || req.body.password) db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id);
   res.json({ ok: true });

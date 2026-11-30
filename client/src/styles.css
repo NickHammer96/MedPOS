@@ -238,3 +238,13 @@ table.table { width: 100%; border-collapse: collapse; }
 .menu button { display: block; width: 100%; text-align: left; padding: 10px 14px; border: none; background: none; cursor: pointer; }
 .menu button:hover { background: #f3f4f6; }
 @media (max-width: 1100px) { .user-name { display: none; } }
+
+/* ---------- Ô mật khẩu ---------- */
+.pw-wrap { position: relative; display: flex; }
+.pw-wrap .input { flex: 1; padding-right: 56px; }
+.pw-toggle { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); border: none; background: none; color: var(--accent); cursor: pointer; font-size: 13px; padding: 4px 8px; }
+.link-btn { border: none; background: none; color: var(--accent); cursor: pointer; padding: 2px 0; font-size: 13px; text-align: left; align-self: flex-start; }
+.pw-rules { list-style: none; margin: 4px 0 0; padding: 0; font-size: 12.5px; color: var(--muted); display: grid; gap: 2px; }
+.pw-rules li span { display: inline-block; width: 14px; font-weight: 700; }
+.pw-rules li.ok { color: var(--brand-dark); }
+.pw-rules li.bad { color: var(--danger); }
