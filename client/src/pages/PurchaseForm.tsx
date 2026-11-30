@@ -107,6 +107,14 @@ export default function PurchaseForm() {
 
   if (loading) return <div className="muted">Đang tải phiếu nhập...</div>;
   if (editId && !original) return <div className="alert">{error || 'Không tìm thấy phiếu nhập'}</div>;
+  if (original?.status === 'cancelled') {
+    return (
+      <div className="card" style={{ maxWidth: 640 }}>
+        <div className="alert">Phiếu nhập {original.code} đã bị hủy nên không sửa được.</div>
+        <Link to="/purchases" className="btn">← Quay lại danh sách phiếu nhập</Link>
+      </div>
+    );
+  }
 
   return (
     <>

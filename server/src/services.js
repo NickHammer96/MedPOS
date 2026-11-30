@@ -230,6 +230,7 @@ function purchaseItemsEditable(purchaseId) {
 export const updatePurchase = db.transaction((id, input, userId) => {
   const p = db.prepare('SELECT * FROM purchases WHERE id = ?').get(id);
   if (!p) throw new HttpError(404, 'Không tìm thấy phiếu nhập');
+  if (p.status === 'cancelled') throw new HttpError(400, 'Phiếu nhập đã bị hủy, không sửa được');
 
   const supplierId = input.supplier_id ? Number(input.supplier_id) : null;
   if (supplierId && !db.prepare('SELECT 1 FROM suppliers WHERE id = ?').get(supplierId)) {
@@ -263,8 +264,9 @@ export function getPurchase(id) {
   const p = db
     .prepare(
       `SELECT p.*, s.name AS supplier_name, u.full_name AS user_name, br.name AS branch_name,
-         uu.full_name AS updated_by_name
+         uu.full_name AS updated_by_name, cu.full_name AS cancelled_by_name
        FROM purchases p
+       LEFT JOIN users cu ON cu.id = p.cancelled_by
        LEFT JOIN suppliers s ON s.id = p.supplier_id
        LEFT JOIN users u ON u.id = p.user_id LEFT JOIN users uu ON uu.id = p.updated_by
        LEFT JOIN branches br ON br.id = p.branch_id WHERE p.id = ?`
@@ -277,6 +279,28 @@ export function getPurchase(id) {
        FROM purchase_items pi JOIN products pr ON pr.id = pi.product_id WHERE pi.purchase_id = ?`
     )
     .all(id);
-  p.items_editable = purchaseItemsEditable(id);
+  p.items_editable = p.status !== 'cancelled' && purchaseItemsEditable(id);
   return p;
 }
+
+/**
+ * Hủy phiếu nhập: rút toàn bộ hàng của phiếu khỏi kho (xóa các lô đã nhập) và giữ lại phiếu với trạng thái "Đã hủy".
+ * Chỉ hủy được khi hàng của phiếu chưa bán – nếu đã bán, hủy sẽ làm sai tồn kho và giá vốn của hóa đơn.
+ */
+export const cancelPurchase = db.transaction((id, userId, reason) => {
+  const p = db.prepare('SELECT * FROM purchases WHERE id = ?').get(id);
+  if (!p) throw new HttpError(404, 'Không tìm thấy phiếu nhập');
+  if (p.status === 'cancelled') throw new HttpError(400, 'Phiếu nhập đã được hủy trước đó');
+  if (!purchaseItemsEditable(id)) {
+    throw new HttpError(400, 'Hàng của phiếu nhập này đã được bán nên không hủy được (để giữ đúng tồn kho và giá vốn).');
+  }
+  const batchIds = db.prepare('SELECT batch_id FROM purchase_items WHERE purchase_id = ?').all(id).map((r) => r.batch_id);
+  db.prepare('UPDATE purchase_items SET batch_id = NULL WHERE purchase_id = ?').run(id);
+  const delBatch = db.prepare('DELETE FROM batches WHERE id = ?');
+  for (const b of batchIds) if (b) delBatch.run(b);
+  db.prepare(
+    `UPDATE purchases SET status = 'cancelled', cancelled_at = datetime('now','localtime'), cancelled_by = ?, cancel_reason = ?
+     WHERE id = ?`
+  ).run(userId || null, String(reason || '').trim() || null, id);
+  return getPurchase(id);
+});

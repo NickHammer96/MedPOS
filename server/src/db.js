@@ -183,6 +183,10 @@ addColumn('users', 'locked_until', 'INTEGER');
 
 addColumn('purchases', 'updated_at', 'TEXT');
 addColumn('purchases', 'updated_by', 'INTEGER');
+addColumn('purchases', 'status', "TEXT NOT NULL DEFAULT 'completed'");
+addColumn('purchases', 'cancelled_at', 'TEXT');
+addColumn('purchases', 'cancelled_by', 'INTEGER');
+addColumn('purchases', 'cancel_reason', 'TEXT');
 
 // ---------- Đa chi nhánh ----------
 addColumn('products', 'branch_id', 'INTEGER REFERENCES branches(id)');

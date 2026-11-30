@@ -3,7 +3,7 @@ import { requireAdmin } from './auth.js';
 import { assertBranch, branchScope, writeBranch } from './branch.js';
 import { db, HttpError, nextCode } from './db.js';
 import {
-  cancelInvoice, createInvoice, createPurchase, getInvoice, getPurchase, updatePurchase,
+  cancelInvoice, cancelPurchase, createInvoice, createPurchase, getInvoice, getPurchase, updatePurchase,
 } from './services.js';
 
 export const api = express.Router();
@@ -220,7 +220,7 @@ api.get('/suppliers', requireAdmin, (req, res) => {
   const rows = db
     .prepare(
       `SELECT s.*, COALESCE(SUM(p.total), 0) AS total_purchased, COALESCE(SUM(p.total - p.paid), 0) AS debt
-       FROM suppliers s LEFT JOIN purchases p ON p.supplier_id = s.id AND (@branch IS NULL OR p.branch_id = @branch)
+       FROM suppliers s LEFT JOIN purchases p ON p.supplier_id = s.id AND p.status = 'completed' AND (@branch IS NULL OR p.branch_id = @branch)
        WHERE (@q IS NULL OR s.name LIKE @q OR s.phone LIKE @q OR s.code LIKE @q)
        GROUP BY s.id ORDER BY s.name`
     )
@@ -286,9 +286,10 @@ api.get('/purchases', requireAdmin, (req, res) => {
          AND (@from IS NULL OR date(p.created_at) >= @from)
          AND (@to IS NULL OR date(p.created_at) <= @to)
          AND (@q IS NULL OR p.code LIKE @q OR s.name LIKE @q)
+         AND (@status IS NULL OR p.status = @status)
        ORDER BY p.id DESC LIMIT 500`
     )
-    .all({ branch: branchScope(req), from: from || null, to: to || null, q: q ? like(q) : null });
+    .all({ branch: branchScope(req), from: from || null, to: to || null, q: q ? like(q) : null, status: req.query.status || null });
   res.json(rows);
 });
 api.get('/purchases/:id', requireAdmin, (req, res) => {
@@ -300,6 +301,11 @@ api.put('/purchases/:id', requireAdmin, (req, res) => {
   const p = getPurchase(Number(req.params.id));
   assertBranch(req, p.branch_id, 'Không tìm thấy phiếu nhập');
   res.json(updatePurchase(p.id, req.body, req.user.id));
+});
+api.post('/purchases/:id/cancel', requireAdmin, (req, res) => {
+  const p = getPurchase(Number(req.params.id));
+  assertBranch(req, p.branch_id, 'Không tìm thấy phiếu nhập');
+  res.json(cancelPurchase(p.id, req.user.id, req.body.reason));
 });
 api.post('/purchases', requireAdmin, (req, res) => {
   const branchId = writeBranch(req, req.body.branch_id);

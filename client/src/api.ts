@@ -121,6 +121,10 @@ export interface Purchase {
   updated_at?: string | null;
   updated_by_name?: string | null;
   items_editable?: boolean;
+  status?: 'completed' | 'cancelled';
+  cancelled_at?: string | null;
+  cancelled_by_name?: string | null;
+  cancel_reason?: string | null;
   items?: {
     id: number;
     product_id: number;
