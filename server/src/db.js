@@ -7,6 +7,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const dataDir = process.env.DATA_DIR || path.join(__dirname, '..', 'data');
 fs.mkdirSync(dataDir, { recursive: true });
 
+export const DATA_DIR = dataDir;
 export const DB_FILE = path.join(dataDir, 'pharmacy.db');
 export const db = new Database(DB_FILE);
 db.pragma('journal_mode = WAL');
@@ -139,7 +140,32 @@ CREATE TABLE IF NOT EXISTS purchase_items (
   unit_cost REAL NOT NULL,
   amount REAL NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS users (
+  id INTEGER PRIMARY KEY,
+  username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  full_name TEXT NOT NULL,
+  password_hash TEXT NOT NULL,
+  role TEXT NOT NULL DEFAULT 'staff' CHECK (role IN ('admin', 'staff')),
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS sessions (
+  id TEXT PRIMARY KEY,               -- SHA-256 của token trong cookie
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at INTEGER NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
 `);
+
+// ---------- Nâng cấp CSDL cũ ----------
+function addColumn(table, column, definition) {
+  const exists = db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column);
+  if (!exists) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+}
+addColumn('invoices', 'user_id', 'INTEGER');
+addColumn('purchases', 'user_id', 'INTEGER');
 
 export class HttpError extends Error {
   constructor(status, message) {

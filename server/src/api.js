@@ -1,4 +1,5 @@
 import express from 'express';
+import { requireAdmin } from './auth.js';
 import { db, HttpError, nextCode } from './db.js';
 import {
   cancelInvoice, createInvoice, createPurchase, getInvoice, getPurchase,
@@ -22,7 +23,7 @@ function required(value, label) {
 api.get('/categories', (req, res) => {
   res.json(db.prepare('SELECT * FROM categories ORDER BY name').all());
 });
-api.post('/categories', (req, res) => {
+api.post('/categories', requireAdmin, (req, res) => {
   const name = required(req.body.name, 'tên nhóm hàng');
   const r = db.prepare('INSERT OR IGNORE INTO categories (name) VALUES (?)').run(name);
   res.json(db.prepare('SELECT * FROM categories WHERE name = ?').get(name) ?? { id: r.lastInsertRowid, name });
@@ -38,6 +39,16 @@ const PRODUCT_SELECT = `
   LEFT JOIN categories c ON c.id = p.category_id
   LEFT JOIN batches b ON b.product_id = p.id
 `;
+
+/** Nhân viên không được xem giá vốn */
+function hideCost(req, products) {
+  if (req.user?.role === 'admin') return products;
+  for (const p of products) {
+    delete p.cost_price;
+    for (const b of p.batches || []) delete b.cost_price;
+  }
+  return products;
+}
 
 function attachUnits(products) {
   if (products.length === 0) return products;
@@ -72,7 +83,7 @@ api.get('/products', (req, res) => {
   const rows = db
     .prepare(`${PRODUCT_SELECT} WHERE ${where.join(' AND ')} GROUP BY p.id ${having} ORDER BY p.name LIMIT 500`)
     .all(params);
-  res.json(attachUnits(rows));
+  res.json(hideCost(req, attachUnits(rows)));
 });
 
 api.get('/products/:id', (req, res) => {
@@ -82,6 +93,7 @@ api.get('/products/:id', (req, res) => {
   p.batches = db
     .prepare('SELECT * FROM batches WHERE product_id = ? AND quantity > 0 ORDER BY expiry_date IS NULL, expiry_date')
     .all(p.id);
+  hideCost(req, [p]);
   res.json(p);
 });
 
@@ -115,7 +127,7 @@ function productFields(b) {
   };
 }
 
-api.post('/products', (req, res) => {
+api.post('/products', requireAdmin, (req, res) => {
   const f = productFields(req.body);
   const code = String(req.body.code || '').trim() || nextCode('products', 'SP');
   if (db.prepare('SELECT 1 FROM products WHERE code = ?').get(code)) throw new HttpError(400, `Mã hàng ${code} đã tồn tại`);
@@ -134,7 +146,7 @@ api.post('/products', (req, res) => {
   res.json({ id });
 });
 
-api.put('/products/:id', (req, res) => {
+api.put('/products/:id', requireAdmin, (req, res) => {
   const id = Number(req.params.id);
   if (!db.prepare('SELECT 1 FROM products WHERE id = ?').get(id)) throw new HttpError(404, 'Không tìm thấy hàng hóa');
   const f = productFields(req.body);
@@ -149,7 +161,7 @@ api.put('/products/:id', (req, res) => {
   res.json({ id });
 });
 
-api.delete('/products/:id', (req, res) => {
+api.delete('/products/:id', requireAdmin, (req, res) => {
   db.prepare('UPDATE products SET active = 0 WHERE id = ?').run(Number(req.params.id));
   res.json({ ok: true });
 });
@@ -184,7 +196,7 @@ api.put('/customers/:id', (req, res) => {
 });
 
 // ---------- Nhà cung cấp ----------
-api.get('/suppliers', (req, res) => {
+api.get('/suppliers', requireAdmin, (req, res) => {
   const rows = db
     .prepare(
       `SELECT s.*, COALESCE(SUM(p.total), 0) AS total_purchased, COALESCE(SUM(p.total - p.paid), 0) AS debt
@@ -195,7 +207,7 @@ api.get('/suppliers', (req, res) => {
     .all({ q: req.query.q ? like(req.query.q) : null });
   res.json(rows);
 });
-api.post('/suppliers', (req, res) => {
+api.post('/suppliers', requireAdmin, (req, res) => {
   const b = req.body;
   const code = String(b.code || '').trim() || nextCode('suppliers', 'NCC', 4);
   const r = db
@@ -203,7 +215,7 @@ api.post('/suppliers', (req, res) => {
     .run(code, required(b.name, 'tên nhà cung cấp'), b.phone || null, b.address || null, b.tax_code || null);
   res.json(db.prepare('SELECT * FROM suppliers WHERE id = ?').get(r.lastInsertRowid));
 });
-api.put('/suppliers/:id', (req, res) => {
+api.put('/suppliers/:id', requireAdmin, (req, res) => {
   const b = req.body;
   db.prepare('UPDATE suppliers SET name = ?, phone = ?, address = ?, tax_code = ? WHERE id = ?')
     .run(required(b.name, 'tên nhà cung cấp'), b.phone || null, b.address || null, b.tax_code || null, Number(req.params.id));
@@ -215,7 +227,8 @@ api.get('/invoices', (req, res) => {
   const { from, to, q, status } = req.query;
   const rows = db
     .prepare(
-      `SELECT i.*, c.name AS customer_name FROM invoices i LEFT JOIN customers c ON c.id = i.customer_id
+      `SELECT i.*, c.name AS customer_name, u.full_name AS seller_name FROM invoices i
+       LEFT JOIN customers c ON c.id = i.customer_id LEFT JOIN users u ON u.id = i.user_id
        WHERE (@from IS NULL OR date(i.created_at) >= @from)
          AND (@to IS NULL OR date(i.created_at) <= @to)
          AND (@status IS NULL OR i.status = @status)
@@ -226,11 +239,11 @@ api.get('/invoices', (req, res) => {
   res.json(rows);
 });
 api.get('/invoices/:id', (req, res) => res.json(getInvoice(Number(req.params.id))));
-api.post('/invoices', (req, res) => res.json(createInvoice(req.body)));
-api.post('/invoices/:id/cancel', (req, res) => res.json(cancelInvoice(Number(req.params.id))));
+api.post('/invoices', (req, res) => res.json(createInvoice({ ...req.body, user_id: req.user.id })));
+api.post('/invoices/:id/cancel', requireAdmin, (req, res) => res.json(cancelInvoice(Number(req.params.id))));
 
 // ---------- Nhập hàng ----------
-api.get('/purchases', (req, res) => {
+api.get('/purchases', requireAdmin, (req, res) => {
   const { from, to, q } = req.query;
   const rows = db
     .prepare(
@@ -243,11 +256,11 @@ api.get('/purchases', (req, res) => {
     .all({ from: from || null, to: to || null, q: q ? like(q) : null });
   res.json(rows);
 });
-api.get('/purchases/:id', (req, res) => res.json(getPurchase(Number(req.params.id))));
-api.post('/purchases', (req, res) => res.json(createPurchase(req.body)));
+api.get('/purchases/:id', requireAdmin, (req, res) => res.json(getPurchase(Number(req.params.id))));
+api.post('/purchases', requireAdmin, (req, res) => res.json(createPurchase({ ...req.body, user_id: req.user.id })));
 
 // ---------- Tổng quan ----------
-api.get('/dashboard', (req, res) => {
+api.get('/dashboard', requireAdmin, (req, res) => {
   const t = today();
   const sumDay = db.prepare(
     `SELECT COUNT(*) AS invoices, COALESCE(SUM(total), 0) AS revenue, COALESCE(SUM(total - cost_total), 0) AS profit
@@ -310,7 +323,7 @@ api.get('/dashboard', (req, res) => {
 });
 
 // ---------- Báo cáo ----------
-api.get('/reports/sales', (req, res) => {
+api.get('/reports/sales', requireAdmin, (req, res) => {
   const to = req.query.to || today();
   const from = req.query.from || db.prepare("SELECT date(?, '-29 day') AS d").get(to).d;
   const byDay = db

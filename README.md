@@ -17,6 +17,13 @@
 | **Hóa đơn** | Lọc theo ngày/trạng thái, xem chi tiết lô đã xuất, hủy hóa đơn (tự hoàn kho đúng lô) |
 | **Khách hàng / Nhà cung cấp** | Danh sách, thêm/sửa, lịch sử mua hàng, tổng mua và công nợ |
 | **Báo cáo** | Doanh thu, giá vốn, lợi nhuận gộp theo ngày và theo hàng hóa; theo phương thức thanh toán |
+| **Thiết lập** | Tài khoản nhân viên (chủ cửa hàng / nhân viên), sao lưu dữ liệu |
+
+### Bảo mật & vận hành
+- **Đăng nhập & phân quyền**: chủ cửa hàng toàn quyền; nhân viên chỉ bán hàng, xem hàng hóa/hóa đơn, quản lý khách hàng. Mật khẩu mã hóa scrypt, phiên đăng nhập 30 ngày, chặn dò mật khẩu.
+- **Tài khoản đầu tiên** chỉ tạo được trên chính máy chạy MedPOS (không tạo được qua Internet).
+- **Sao lưu tự động** mỗi 24 giờ, giữ 30 bản; có thể lưu thẳng vào thư mục Google Drive.
+- **Ghi nhận người bán** trên từng hóa đơn.
 
 ### Nghiệp vụ dành riêng cho nhà thuốc
 - **Xuất kho FEFO**: khi bán, hệ thống tự lấy lô có hạn dùng gần nhất trước và **bỏ qua lô đã hết hạn**.
@@ -45,7 +52,14 @@ npm start
 # → mở http://localhost:4000
 ```
 
-Lần chạy đầu tiên, hệ thống tự tạo **dữ liệu mẫu** (14 mặt hàng, khách hàng, nhà cung cấp, hóa đơn 14 ngày). Tạo lại dữ liệu mẫu: `npm run seed`. Tắt dữ liệu mẫu: đặt `SEED_DEMO=0`.
+Lần đầu mở trang trên chính máy chạy MedPOS, màn hình **Thiết lập lần đầu** sẽ hiện để tạo tài khoản chủ cửa hàng.
+
+Cấu hình (cổng, thư mục dữ liệu, thư mục sao lưu...) đặt trong file `config.env` – sao chép từ [`config.env.example`](config.env.example).
+
+- Dữ liệu mẫu để dùng thử (14 mặt hàng, khách hàng, hóa đơn 14 ngày): `npm run seed` (**xóa toàn bộ dữ liệu hiện có**), hoặc đặt `SEED_DEMO=1` để tự tạo khi CSDL trống.
+- Quên mật khẩu: `npm run reset-password -- <tên_đăng_nhập> <mật_khẩu_mới>`
+
+**Cài đặt cho nhà thuốc (Windows + tên miền + Google Drive): xem [HUONG-DAN-CAI-DAT.md](HUONG-DAN-CAI-DAT.md).**
 
 Cơ sở dữ liệu nằm ở `server/data/pharmacy.db` (đổi thư mục bằng `DATA_DIR`).
 
@@ -60,10 +74,13 @@ server/
   src/services.js  Nghiệp vụ bán hàng (FEFO), hủy hóa đơn, nhập hàng
   src/api.js       REST API (/api/...)
   src/seed.js      Dữ liệu mẫu
+  src/auth.js      Đăng nhập, phiên, phân quyền, tài khoản
+  src/backup.js    Sao lưu tự động
+scripts/windows/   Tự khởi động, dừng, cập nhật MedPOS trên Windows
 ```
 
 ## Hướng phát triển tiếp
-- Đăng nhập, phân quyền nhân viên, nhiều chi nhánh
+- Nhiều chi nhánh
 - Liên thông Cổng dược quốc gia, đơn thuốc điện tử
 - Kiểm kho, trả hàng nhập, trả hàng bán, sổ quỹ
 - Quét mã vạch bằng camera, ứng dụng di động

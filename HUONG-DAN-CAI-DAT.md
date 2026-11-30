@@ -1,0 +1,150 @@
+# Hướng dẫn cài MedPOS lên máy quầy (Windows) và đưa lên tên miền
+
+Mô hình: **máy tính ở quầy** chạy MedPOS và giữ dữ liệu → **Cloudflare Tunnel** (miễn phí) đưa trang web ra tên miền của bạn có HTTPS → **Google Drive** giữ bản sao lưu hằng ngày.
+
+```
+Điện thoại / máy ở nhà ──► https://tenmien.vn ──► Cloudflare ──(tunnel)──► Máy quầy: MedPOS :4000
+                                                                             └─► Sao lưu ──► Google Drive
+```
+
+> Trong hướng dẫn, thay `tenmien.vn` bằng tên miền thật của bạn.
+
+---
+
+## Bước 1. Cài phần mềm cần thiết
+
+Mở **PowerShell** (bấm phím Windows, gõ `PowerShell`, Enter) rồi chạy lần lượt:
+
+```powershell
+winget install --id OpenJS.NodeJS.LTS
+winget install --id Git.Git
+winget install --id Cloudflare.cloudflared
+```
+
+Cài xong, **đóng và mở lại PowerShell**.
+
+## Bước 2. Tải MedPOS về máy
+
+```powershell
+cd C:\
+git clone https://github.com/NickHammer96/MedPOS.git
+cd C:\MedPOS
+npm install
+npm run build
+```
+
+Repo đang ở chế độ Private nên Git sẽ mở cửa sổ đăng nhập GitHub. Bạn đăng nhập tài khoản của mình.
+
+## Bước 3. Cấu hình
+
+```powershell
+copy config.env.example config.env
+notepad config.env
+```
+
+Các dòng quan trọng:
+
+| Dòng | Ý nghĩa |
+|---|---|
+| `BACKUP_DIR=G:\My Drive\MedPOS-SaoLuu` | Nơi lưu bản sao lưu. Xem Bước 6 |
+| `SEED_DEMO=0` | Cửa hàng thật: **không** tạo dữ liệu mẫu |
+| `EXPIRY_WARN_DAYS=90` | Cảnh báo thuốc sắp hết hạn trước 90 ngày |
+
+## Bước 4. Cho MedPOS tự chạy khi bật máy
+
+Mở thư mục `C:\MedPOS\scripts\windows`, **chuột phải** vào `install-autostart.ps1` rồi chọn **Run with PowerShell**.
+
+Khi thấy dòng `MedPOS dang chay tai http://localhost:4000` là xong. Từ giờ, mỗi lần đăng nhập Windows, MedPOS sẽ tự chạy ẩn và tự khởi động lại nếu bị lỗi.
+
+| Việc cần làm | Cách làm |
+|---|---|
+| Dừng MedPOS | Chạy `stop-medpos.ps1` |
+| Gỡ chế độ tự chạy | Chạy `uninstall-autostart.ps1` |
+| Xem nhật ký lỗi | Mở file `C:\MedPOS\logs\medpos.log` |
+
+## Bước 5. Tạo tài khoản
+
+1. Trên **máy quầy**, mở trình duyệt vào **http://localhost:4000**.
+2. Màn hình **Thiết lập lần đầu** hiện ra. Bạn tạo tài khoản **chủ cửa hàng**.
+   Vì lý do bảo mật, bước này chỉ làm được trên chính máy quầy, không làm được qua tên miền.
+3. Vào **Thiết lập → Tài khoản nhân viên** để tạo tài khoản cho từng nhân viên.
+
+| Vai trò | Quyền |
+|---|---|
+| Chủ cửa hàng | Toàn quyền |
+| Nhân viên | Bán hàng, xem hàng hóa và hóa đơn, quản lý khách hàng. Không xem được tổng quan, báo cáo, lợi nhuận, nhập hàng; không hủy được hóa đơn |
+
+## Bước 6. Sao lưu lên Google Drive
+
+1. Cài **Google Drive for desktop**: https://www.google.com/drive/download/ rồi đăng nhập tài khoản Google.
+2. Mở File Explorer. Google Drive sẽ hiện thành một ổ đĩa, thường là `G:`. Trong `G:\My Drive`, tạo thư mục `MedPOS-SaoLuu`.
+3. Trong `config.env`, đặt `BACKUP_DIR=G:\My Drive\MedPOS-SaoLuu`.
+   Nếu Drive dùng tên tiếng Việt thì có thể là `G:\Drive của tôi\MedPOS-SaoLuu`. Hãy kiểm tra đúng đường dẫn trong File Explorer.
+4. Khởi động lại MedPOS: chạy `stop-medpos.ps1` rồi chạy lại `install-autostart.ps1`.
+5. Vào **Thiết lập → Sao lưu dữ liệu** và bấm **Sao lưu ngay** để thử. Sau đó kiểm tra file `pharmacy-....db` đã xuất hiện trên drive.google.com.
+
+MedPOS tự sao lưu mỗi 24 giờ và giữ lại 30 bản gần nhất.
+
+### Khôi phục từ bản sao lưu
+
+1. Chạy `stop-medpos.ps1`.
+2. Vào `C:\MedPOS\server\data`. Đổi tên `pharmacy.db` thành `pharmacy-cu.db`, xóa `pharmacy.db-wal` và `pharmacy.db-shm` nếu có.
+3. Chép bản sao lưu muốn dùng vào đây và đổi tên thành `pharmacy.db`.
+4. Chạy `install-autostart.ps1` để khởi động lại.
+
+## Bước 7. Đưa lên tên miền bằng Cloudflare Tunnel (miễn phí)
+
+### 7.1. Chuyển tên miền về Cloudflare
+1. Đăng ký tài khoản tại https://dash.cloudflare.com (gói **Free**).
+2. Bấm **Add a domain** và nhập `tenmien.vn`.
+3. Cloudflare sẽ đưa cho bạn 2 **nameserver** (dạng `xxx.ns.cloudflare.com`). Vào trang quản lý tên miền ở nơi bạn đã mua, thay nameserver cũ bằng 2 nameserver này.
+4. Chờ Cloudflare báo tên miền **Active**. Thường mất từ vài phút đến vài giờ.
+
+### 7.2. Tạo tunnel
+1. Trong Cloudflare, vào **Zero Trust** → **Networks** → **Tunnels** → **Create a tunnel**.
+2. Chọn **Cloudflared**, đặt tên (VD: `may-quay`), rồi bấm **Save**.
+3. Chọn hệ điều hành **Windows**. Cloudflare hiện một lệnh dạng `cloudflared.exe service install eyJ...`.
+   Mở **PowerShell bằng quyền Administrator** (chuột phải PowerShell → Run as administrator), dán và chạy lệnh đó.
+   Tunnel sẽ được cài thành dịch vụ Windows và tự chạy khi bật máy.
+4. Bấm **Next**. Ở mục **Public Hostname**:
+   - **Subdomain:** để trống để dùng `tenmien.vn`, hoặc nhập `app` để dùng `app.tenmien.vn`.
+   - **Domain:** chọn `tenmien.vn`.
+   - **Service:** Type `HTTP`, URL `localhost:4000`.
+5. Bấm **Save tunnel**.
+
+Bây giờ mở `https://tenmien.vn` trên điện thoại (tắt Wi-Fi, dùng 4G để thử) là thấy trang đăng nhập MedPOS.
+
+### 7.3. Lớp bảo vệ thứ hai: Cloudflare Access (khuyên dùng)
+Lớp này chặn người lạ ngay từ ngoài cửa. Chỉ những email bạn cho phép mới vào được tới trang đăng nhập.
+
+1. Vào **Zero Trust** → **Access** → **Applications** → **Add an application** → **Self-hosted**.
+2. Đặt tên `MedPOS`, Domain là `tenmien.vn` (hoặc `app.tenmien.vn`), Session duration là `1 month`.
+3. Ở phần **Policy**: Action **Allow**, Include → **Emails**, rồi nhập email của bạn và của nhân viên.
+4. Bấm **Save**.
+
+Khi vào trang, người dùng nhập email và nhận mã 6 số qua email, sau đó mới tới màn hình đăng nhập MedPOS. Gói miễn phí cho tối đa 50 người dùng.
+
+## Bước 8. Giữ máy quầy luôn bật
+
+- **Settings → System → Power** → *When plugged in, put my device to sleep after*: chọn **Never**.
+- Nên dùng **UPS** (bộ lưu điện) để tránh mất điện đột ngột làm hỏng dữ liệu.
+- MedPOS chỉ chạy khi đã đăng nhập Windows. Nếu máy khởi động lại, hãy đăng nhập Windows. Có thể bật tự đăng nhập bằng công cụ `netplwiz`.
+
+Khi máy quầy tắt hoặc mất mạng, các máy ở nơi khác không truy cập được. Riêng máy quầy vẫn bán được qua http://localhost:4000 khi mất mạng.
+
+## Cập nhật phiên bản mới
+
+Chuột phải `scripts\windows\update-medpos.ps1` rồi chọn **Run with PowerShell**. Script sẽ:
+1. Dừng MedPOS và sao lưu dữ liệu vào `server\data\pre-update-...`
+2. Tải code mới từ GitHub, cài đặt và build
+3. Khởi động lại MedPOS
+
+## Xử lý sự cố
+
+| Hiện tượng | Cách xử lý |
+|---|---|
+| `https://tenmien.vn` báo lỗi 502 / 1033 | MedPOS hoặc tunnel chưa chạy. Mở http://localhost:4000 trên máy quầy để kiểm tra. Xem `logs\medpos.log`. Kiểm tra dịch vụ `cloudflared` trong `services.msc` |
+| Trang báo "MedPOS chưa được thiết lập" | Chưa tạo tài khoản chủ. Làm Bước 5 trên máy quầy |
+| Quên mật khẩu nhân viên | Chủ cửa hàng vào **Thiết lập** → Sửa → đặt lại mật khẩu |
+| Quên mật khẩu chủ cửa hàng | Trên máy quầy, mở PowerShell tại `C:MedPOS` và chạy `npm run reset-password -- <tên_đăng_nhập> <mật_khẩu_mới>` |
+| Sao lưu báo lỗi | Kiểm tra đường dẫn `BACKUP_DIR` có đúng không và Google Drive đã đăng nhập chưa |

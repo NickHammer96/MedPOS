@@ -34,10 +34,10 @@ export const createInvoice = db.transaction((input) => {
 
   const inv = db
     .prepare(
-      `INSERT INTO invoices (code, customer_id, subtotal, discount, total, paid, payment_method, note, created_at)
-       VALUES (?, ?, 0, 0, 0, 0, ?, ?, ?)`
+      `INSERT INTO invoices (code, customer_id, subtotal, discount, total, paid, payment_method, note, created_at, user_id)
+       VALUES (?, ?, 0, 0, 0, 0, ?, ?, ?, ?)`
     )
-    .run(code, customerId, input.payment_method || 'cash', input.note || null, createdAt);
+    .run(code, customerId, input.payment_method || 'cash', input.note || null, createdAt, input.user_id || null);
   const invoiceId = inv.lastInsertRowid;
 
   const insItem = db.prepare(
@@ -131,8 +131,9 @@ export const cancelInvoice = db.transaction((id) => {
 export function getInvoice(id) {
   const inv = db
     .prepare(
-      `SELECT i.*, c.name AS customer_name, c.phone AS customer_phone
-       FROM invoices i LEFT JOIN customers c ON c.id = i.customer_id WHERE i.id = ?`
+      `SELECT i.*, c.name AS customer_name, c.phone AS customer_phone, u.full_name AS seller_name
+       FROM invoices i LEFT JOIN customers c ON c.id = i.customer_id
+       LEFT JOIN users u ON u.id = i.user_id WHERE i.id = ?`
     )
     .get(id);
   if (!inv) throw new HttpError(404, 'Không tìm thấy hóa đơn');
@@ -158,8 +159,8 @@ export const createPurchase = db.transaction((input) => {
   const createdAt = input.created_at || nowLocal();
   const code = nextCode('purchases', 'PN');
   const res = db
-    .prepare('INSERT INTO purchases (code, supplier_id, note, created_at) VALUES (?, ?, ?, ?)')
-    .run(code, input.supplier_id || null, input.note || null, createdAt);
+    .prepare('INSERT INTO purchases (code, supplier_id, note, created_at, user_id) VALUES (?, ?, ?, ?, ?)')
+    .run(code, input.supplier_id || null, input.note || null, createdAt, input.user_id || null);
   const purchaseId = res.lastInsertRowid;
 
   const insBatch = db.prepare(
@@ -199,8 +200,9 @@ export const createPurchase = db.transaction((input) => {
 export function getPurchase(id) {
   const p = db
     .prepare(
-      `SELECT p.*, s.name AS supplier_name FROM purchases p
-       LEFT JOIN suppliers s ON s.id = p.supplier_id WHERE p.id = ?`
+      `SELECT p.*, s.name AS supplier_name, u.full_name AS user_name FROM purchases p
+       LEFT JOIN suppliers s ON s.id = p.supplier_id
+       LEFT JOIN users u ON u.id = p.user_id WHERE p.id = ?`
     )
     .get(id);
   if (!p) throw new HttpError(404, 'Không tìm thấy phiếu nhập');

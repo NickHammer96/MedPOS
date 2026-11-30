@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, Customer, fmtDateTime, Invoice, money, PAYMENT_LABEL, Product, qty } from '../api';
+import { useAuth, UserMenu } from '../components/auth';
 import { Logo } from '../components/Logo';
 import { Autocomplete, ExpiryBadge, Modal, toast } from '../components/ui';
 
@@ -18,6 +19,7 @@ function unitOptions(p: Product) {
 }
 
 export default function POS() {
+  const { isAdmin } = useAuth();
   const [lines, setLines] = useState<Line[]>([]);
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [discount, setDiscount] = useState(0);
@@ -125,9 +127,10 @@ export default function POS() {
             </>
           )}
         />
-        <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
+        <div style={{ marginLeft: 'auto', display: 'flex', gap: 8, alignItems: 'center' }}>
           <Link to="/invoices" className="pos-btn" style={{ background: 'rgba(255,255,255,.15)', color: '#fff' }}>Hóa đơn</Link>
-          <Link to="/" className="pos-btn" style={{ background: 'rgba(255,255,255,.15)', color: '#fff' }}>← Quản lý</Link>
+          <Link to={isAdmin ? '/' : '/products'} className="pos-btn" style={{ background: 'rgba(255,255,255,.15)', color: '#fff' }}>← Quản lý</Link>
+          <UserMenu />
         </div>
       </header>
 
@@ -340,7 +343,10 @@ export function ReceiptBody({ invoice, print }: { invoice: Invoice; print?: bool
           <b>NHÀ THUỐC</b><br />HÓA ĐƠN BÁN HÀNG<br />{invoice.code} · {fmtDateTime(invoice.created_at)}
         </div>
       )}
-      <div style={{ marginBottom: 8 }}>Khách hàng: <b>{invoice.customer_name || 'Khách lẻ'}</b></div>
+      <div style={{ marginBottom: 8 }}>
+        Khách hàng: <b>{invoice.customer_name || 'Khách lẻ'}</b>
+        {invoice.seller_name && <> · Thu ngân: <b>{invoice.seller_name}</b></>}
+      </div>
       <table className={print ? '' : 'table'}>
         <thead>{!print && <tr><th>Hàng hóa</th><th className="r">SL</th><th className="r">Đơn giá</th><th className="r">T.Tiền</th></tr>}</thead>
         <tbody>

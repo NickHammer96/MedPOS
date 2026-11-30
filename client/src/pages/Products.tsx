@@ -1,6 +1,7 @@
 import { Fragment, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api, Category, fmtDate, money, Product, ProductUnit, qs, qty } from '../api';
+import { useAuth } from '../components/auth';
 import { ExpiryBadge, Modal, toast, useDebounced, useFetch } from '../components/ui';
 
 const FILTERS: [string, string][] = [
@@ -12,6 +13,7 @@ const FILTERS: [string, string][] = [
 ];
 
 export default function Products() {
+  const { isAdmin } = useAuth();
   const [params, setParams] = useSearchParams();
   const filter = params.get('filter') || '';
   const [q, setQ] = useState('');
@@ -28,7 +30,7 @@ export default function Products() {
     <>
       <div className="page-head">
         <h1>Hàng hóa</h1>
-        <button className="btn primary" onClick={() => setEditing('new')}>+ Thêm hàng hóa</button>
+        {isAdmin && <button className="btn primary" onClick={() => setEditing('new')}>+ Thêm hàng hóa</button>}
       </div>
 
       <div className="card">
@@ -44,7 +46,7 @@ export default function Products() {
             ))}
           </div>
           <span className="muted" style={{ marginLeft: 'auto' }}>
-            {products?.length ?? 0} mặt hàng · Giá trị tồn: <b>{money(totalValue)}</b>
+            {products?.length ?? 0} mặt hàng{isAdmin && <> · Giá trị tồn: <b>{money(totalValue)}</b></>}
           </span>
         </div>
 
@@ -57,7 +59,7 @@ export default function Products() {
                 <th>Nhóm</th>
                 <th>ĐVT</th>
                 <th className="r">Giá bán</th>
-                <th className="r">Giá vốn</th>
+                {isAdmin && <th className="r">Giá vốn</th>}
                 <th className="r">Tồn kho</th>
                 <th>Hạn gần nhất</th>
               </tr>
@@ -78,7 +80,7 @@ export default function Products() {
                     <td>{p.category_name || '—'}</td>
                     <td>{p.base_unit}</td>
                     <td className="r">{money(p.sale_price)}</td>
-                    <td className="r muted">{money(p.cost_price)}</td>
+                    {isAdmin && <td className="r muted">{money(p.cost_price)}</td>}
                     <td className="r">
                       <span className={p.stock <= p.min_stock ? 'badge ' + (p.stock === 0 ? 'red' : 'yellow') : 'bold'}>{qty(p.stock)}</span>
                       {p.expired_stock > 0 && <div className="small down">+{qty(p.expired_stock)} hết hạn</div>}
@@ -87,7 +89,7 @@ export default function Products() {
                   </tr>
                   {expanded === p.id && (
                     <tr>
-                      <td colSpan={8} className="detail">
+                      <td colSpan={isAdmin ? 8 : 7} className="detail">
                         <ProductDetail id={p.id} onEdit={(full) => setEditing(full)} onDeleted={() => { setExpanded(null); reload(); }} />
                       </td>
                     </tr>
@@ -113,6 +115,7 @@ export default function Products() {
 }
 
 function ProductDetail({ id, onEdit, onDeleted }: { id: number; onEdit: (p: Product) => void; onDeleted: () => void }) {
+  const { isAdmin } = useAuth();
   const { data: p } = useFetch<Product>(`/products/${id}`);
   if (!p) return <div className="muted">Đang tải...</div>;
 
@@ -139,7 +142,7 @@ function ProductDetail({ id, onEdit, onDeleted }: { id: number; onEdit: (p: Prod
       </div>
       <div className="bold" style={{ marginBottom: 6 }}>Tồn kho theo lô</div>
       <table className="table" style={{ background: '#fff', marginBottom: 12 }}>
-        <thead><tr><th>Số lô</th><th>Hạn sử dụng</th><th>Ngày nhập</th><th className="r">Giá vốn</th><th className="r">Tồn</th></tr></thead>
+        <thead><tr><th>Số lô</th><th>Hạn sử dụng</th><th>Ngày nhập</th>{isAdmin && <th className="r">Giá vốn</th>}<th className="r">Tồn</th></tr></thead>
         <tbody>
           {p.batches?.length === 0 && <tr><td colSpan={5} className="empty">Chưa có tồn kho</td></tr>}
           {p.batches?.map((b) => (
@@ -147,16 +150,16 @@ function ProductDetail({ id, onEdit, onDeleted }: { id: number; onEdit: (p: Prod
               <td>{b.lot_no}</td>
               <td><ExpiryBadge date={b.expiry_date} /></td>
               <td>{fmtDate(b.received_at)}</td>
-              <td className="r">{money(b.cost_price)}</td>
+              {isAdmin && <td className="r">{money(b.cost_price)}</td>}
               <td className="r bold">{qty(b.quantity)} {p.base_unit}</td>
             </tr>
           ))}
         </tbody>
       </table>
-      <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+      {isAdmin && <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
         <button className="btn danger" onClick={remove}>Ngừng kinh doanh</button>
         <button className="btn primary" onClick={() => onEdit(p)}>✎ Cập nhật</button>
-      </div>
+      </div>}
     </>
   );
 }

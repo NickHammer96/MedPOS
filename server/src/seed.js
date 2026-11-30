@@ -1,3 +1,4 @@
+import './config.js';
 import { db, DB_FILE } from './db.js';
 import { createInvoice, createPurchase } from './services.js';
 

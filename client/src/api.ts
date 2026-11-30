@@ -79,6 +79,7 @@ export interface Invoice {
   customer_id: number | null;
   customer_name: string | null;
   customer_phone?: string | null;
+  seller_name?: string | null;
   subtotal: number;
   discount: number;
   total: number;
@@ -113,13 +114,25 @@ export interface Purchase {
   }[];
 }
 
+export interface User {
+  id: number;
+  username: string;
+  full_name: string;
+  role: 'admin' | 'staff';
+  active?: number;
+  created_at?: string;
+}
+
 async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
   const res = await fetch(`/api${url}`, {
     method,
+    credentials: 'same-origin',
     headers: body ? { 'Content-Type': 'application/json' } : undefined,
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await res.json().catch(() => ({}));
+  // Phiên đăng nhập hết hạn → báo cho App quay về màn hình đăng nhập
+  if (res.status === 401 && !url.startsWith('/auth/')) window.dispatchEvent(new Event('medpos:unauthorized'));
   if (!res.ok) throw new Error(data.error || `Lỗi ${res.status}`);
   return data as T;
 }

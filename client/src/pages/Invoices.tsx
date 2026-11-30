@@ -1,5 +1,6 @@
 import { Fragment, useState } from 'react';
 import { api, fmtDateTime, Invoice, money, PAYMENT_LABEL, qs, todayISO } from '../api';
+import { useAuth } from '../components/auth';
 import { toast, useDebounced, useFetch } from '../components/ui';
 import { ReceiptBody } from './POS';
 
@@ -34,16 +35,17 @@ export default function Invoices() {
         <div className="table-wrap">
           <table className="table">
             <thead>
-              <tr><th>Mã hóa đơn</th><th>Thời gian</th><th>Khách hàng</th><th className="r">Tổng tiền hàng</th><th className="r">Giảm giá</th><th className="r">Khách trả</th><th>Thanh toán</th><th>Trạng thái</th></tr>
+              <tr><th>Mã hóa đơn</th><th>Thời gian</th><th>Khách hàng</th><th>Người bán</th><th className="r">Tổng tiền hàng</th><th className="r">Giảm giá</th><th className="r">Khách trả</th><th>Thanh toán</th><th>Trạng thái</th></tr>
             </thead>
             <tbody>
-              {data?.length === 0 && <tr><td colSpan={8} className="empty">Không có hóa đơn</td></tr>}
+              {data?.length === 0 && <tr><td colSpan={9} className="empty">Không có hóa đơn</td></tr>}
               {data?.map((inv) => (
                 <Fragment key={inv.id}>
                   <tr className={`clickable ${open === inv.id ? 'selected' : ''}`} onClick={() => setOpen(open === inv.id ? null : inv.id)}>
                     <td className="bold" style={{ color: 'var(--accent)' }}>{inv.code}</td>
                     <td className="nowrap">{fmtDateTime(inv.created_at)}</td>
                     <td>{inv.customer_name || <span className="muted">Khách lẻ</span>}</td>
+                    <td>{inv.seller_name || <span className="muted">—</span>}</td>
                     <td className="r">{money(inv.subtotal)}</td>
                     <td className="r">{money(inv.discount)}</td>
                     <td className="r bold">{money(inv.total)}</td>
@@ -51,7 +53,7 @@ export default function Invoices() {
                     <td>{inv.status === 'completed' ? <span className="badge green">Hoàn thành</span> : <span className="badge red">Đã hủy</span>}</td>
                   </tr>
                   {open === inv.id && (
-                    <tr><td colSpan={8} className="detail"><InvoiceDetail id={inv.id} onChanged={reload} /></td></tr>
+                    <tr><td colSpan={9} className="detail"><InvoiceDetail id={inv.id} onChanged={reload} /></td></tr>
                   )}
                 </Fragment>
               ))}
@@ -64,6 +66,7 @@ export default function Invoices() {
 }
 
 function InvoiceDetail({ id, onChanged }: { id: number; onChanged: () => void }) {
+  const { isAdmin } = useAuth();
   const { data: inv, reload } = useFetch<Invoice>(`/invoices/${id}`);
   if (!inv) return <div className="muted">Đang tải...</div>;
 
@@ -84,7 +87,7 @@ function InvoiceDetail({ id, onChanged }: { id: number; onChanged: () => void })
       <ReceiptBody invoice={inv} />
       {inv.note && <div className="muted" style={{ marginTop: 6 }}>Ghi chú: {inv.note}</div>}
       <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 10 }}>
-        {inv.status === 'completed' && <button className="btn danger" onClick={cancel}>Hủy hóa đơn</button>}
+        {isAdmin && inv.status === 'completed' && <button className="btn danger" onClick={cancel}>Hủy hóa đơn</button>}
       </div>
     </div>
   );

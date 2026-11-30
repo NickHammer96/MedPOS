@@ -6,3 +6,5 @@ server/data/
 .env
 .DS_Store
 *.tsbuildinfo
+config.env
+logs/
