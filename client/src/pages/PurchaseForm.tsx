@@ -78,7 +78,7 @@ export default function PurchaseForm() {
           <div className="table-wrap" style={{ marginTop: 12 }}>
             <table className="table">
               <thead>
-                <tr><th>Hàng hóa</th><th>Số lô *</th><th>Hạn sử dụng</th><th>Đơn vị</th><th className="r">SL</th><th className="r">Giá nhập</th><th className="r">Thành tiền</th><th /></tr>
+                <tr><th>Hàng hóa</th><th>Số lô *</th><th>Hạn sử dụng</th><th>Đơn vị</th><th className="r">SL</th><th className="r">Giá nhập (VND)</th><th className="r">Thành tiền</th><th /></tr>
               </thead>
               <tbody>
                 {lines.length === 0 && <tr><td colSpan={8} className="empty">Chưa có hàng hóa. Tìm và chọn ở ô phía trên.</td></tr>}
@@ -122,7 +122,7 @@ export default function PurchaseForm() {
           </div>
           <div className="pos-row total"><span>Tổng tiền hàng</span><span className="v">{money(total)}</span></div>
           <div className="pos-row">
-            <span>Tiền trả NCC</span>
+            <span>Tiền trả NCC (VND)</span>
             <input className="input num" type="number" min={0} value={paid ?? total} onChange={(e) => setPaid(Number(e.target.value) || 0)} />
           </div>
           <div className="pos-row"><span>Tính vào công nợ</span><b>{money(Math.max(0, total - (paid ?? total)))}</b></div>

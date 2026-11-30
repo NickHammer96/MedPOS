@@ -179,7 +179,12 @@ export function qs(params: Record<string, string | number | undefined | null>) {
 }
 
 const moneyFmt = new Intl.NumberFormat('vi-VN');
-export const money = (n: number | null | undefined) => moneyFmt.format(Math.round(n || 0));
+/** Đơn vị tiền tệ hiển thị sau mọi số tiền (đổi thành 'đ' hoặc '₫' nếu muốn ngắn gọn hơn) */
+export const CURRENCY = 'VND';
+/** Số tiền kèm đơn vị, VD: 1.500 VND */
+export const money = (n: number | null | undefined) => `${moneyFmt.format(Math.round(n || 0))} ${CURRENCY}`;
+/** Số tiền không kèm đơn vị (dùng khi đơn vị đã ghi ở tiêu đề) */
+export const amount = (n: number | null | undefined) => moneyFmt.format(Math.round(n || 0));
 export const qty = (n: number | null | undefined) => moneyFmt.format(n || 0);
 
 export function fmtDate(s: string | null | undefined) {

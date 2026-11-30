@@ -196,7 +196,7 @@ export function BarChart(props: {
               const v = s.values[i] || 0;
               return (
                 <rect key={si} className={`bar ${s.alt ? 'alt' : ''}`} x={gx + si * barW} y={y(v)} width={barW - 2} height={Math.max(0, y(0) - y(v))} rx={3}>
-                  <title>{`${label} – ${s.name}: ${money(v)} đ`}</title>
+                  <title>{`${label} – ${s.name}: ${money(v)}`}</title>
                 </rect>
               );
             })}
