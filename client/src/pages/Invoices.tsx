@@ -45,13 +45,13 @@ export default function Invoices() {
               {data?.map((inv) => (
                 <Fragment key={inv.id}>
                   <tr className={`clickable ${open === inv.id ? 'selected' : ''}`} onClick={() => setOpen(open === inv.id ? null : inv.id)}>
-                    <td className="bold" style={{ color: 'var(--accent)' }}>{inv.code}</td>
+                    <td className="bold card-title" style={{ color: 'var(--accent)' }}>{inv.code}</td>
                     <td className="nowrap">{fmtDateTime(inv.created_at)}</td>
                     {showBranch && <td className="nowrap">{inv.branch_name}</td>}
                     <td>{inv.customer_name || <span className="muted">Khách lẻ</span>}</td>
                     <td>{inv.seller_name || <span className="muted">—</span>}</td>
-                    <td className="r">{money(inv.subtotal)}</td>
-                    <td className="r">{money(inv.discount)}</td>
+                    <td className="r mobile-hide">{money(inv.subtotal)}</td>
+                    <td className="r mobile-hide">{money(inv.discount)}</td>
                     <td className="r bold">{money(inv.total)}</td>
                     <td>{PAYMENT_LABEL[inv.payment_method] || inv.payment_method}</td>
                     <td>{inv.status === 'completed' ? <span className="badge green">Hoàn thành</span> : <span className="badge red">Đã hủy</span>}</td>

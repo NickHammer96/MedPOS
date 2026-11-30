@@ -229,3 +229,32 @@ export function ExpiryBadge({ date }: { date: string | null }) {
   if (d <= 90) return <span className="badge yellow">{text} · còn {d} ngày</span>;
   return <span>{text}</span>;
 }
+
+/**
+ * Trên điện thoại, bảng được hiển thị dạng thẻ: mỗi ô cần nhãn cột (data-label) lấy từ tiêu đề bảng.
+ * Hook này theo dõi vùng nội dung và tự gắn nhãn cho mọi bảng .table bên trong.
+ */
+export function useResponsiveTables(rootRef: React.RefObject<HTMLElement>) {
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const label = () => {
+      root.querySelectorAll<HTMLTableElement>('table.table').forEach((table) => {
+        const heads = Array.from(table.querySelectorAll('thead th')).map((th) => th.textContent?.trim() || '');
+        table.querySelectorAll<HTMLTableRowElement>(':scope > tbody > tr, :scope > tfoot > tr').forEach((tr) => {
+          let col = 0;
+          Array.from(tr.children).forEach((cell) => {
+            const td = cell as HTMLTableCellElement;
+            const want = td.colSpan > 1 ? '' : heads[col] || '';
+            if (td.getAttribute('data-label') !== want) td.setAttribute('data-label', want);
+            col += td.colSpan || 1;
+          });
+        });
+      });
+    };
+    label();
+    const obs = new MutationObserver(label);
+    obs.observe(root, { childList: true, subtree: true });
+    return () => obs.disconnect();
+  }, [rootRef]);
+}

@@ -36,7 +36,7 @@ export default function Purchases() {
               {data?.map((p) => (
                 <Fragment key={p.id}>
                   <tr className={`clickable ${open === p.id ? 'selected' : ''}`} onClick={() => setOpen(open === p.id ? null : p.id)}>
-                    <td className="bold" style={{ color: 'var(--accent)' }}>{p.code}</td>
+                    <td className="bold card-title" style={{ color: 'var(--accent)' }}>{p.code}</td>
                     <td>{fmtDateTime(p.created_at)}</td>
                     {showBranch && <td className="nowrap">{p.branch_name}</td>}
                     <td>{p.supplier_name || '—'}</td>

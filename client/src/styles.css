@@ -267,3 +267,118 @@ table.table { width: 100%; border-collapse: collapse; }
   .layout-topbar .logo { margin-right: auto; }
   .layout-topbar .nav { order: 10; flex-basis: 100%; flex-wrap: wrap; overflow: visible; padding-bottom: 6px; }
 }
+
+/* =====================================================================
+   ĐIỆN THOẠI (≤ 768px)
+   ===================================================================== */
+.menu-toggle, .menu-backdrop, .pos-paybar { display: none; }
+
+@media (max-width: 768px) {
+  .input, .select, textarea.input { font-size: 16px; } /* tránh iPhone tự phóng to khi gõ */
+
+  /* ----- Thanh trên: ☰ + logo + chi nhánh + bán hàng + tài khoản ----- */
+  .layout-topbar { flex-wrap: nowrap; height: 54px; min-height: 0; padding: 0 10px; gap: 6px; }
+  .layout-topbar .logo { margin-right: auto; font-size: 16px; gap: 6px; }
+  .menu-toggle {
+    display: grid; place-items: center; width: 38px; height: 38px; flex-shrink: 0;
+    border: none; border-radius: 8px; background: rgba(255,255,255,.15); color: #fff; font-size: 20px; cursor: pointer;
+  }
+  .layout-topbar .nav {
+    display: none; position: fixed; top: 54px; left: 0; right: 0; z-index: 30;
+    flex-direction: column; flex-wrap: nowrap; gap: 2px; padding: 8px;
+    background: var(--brand-dark); box-shadow: 0 12px 24px rgba(0,0,0,.25);
+    max-height: calc(100vh - 54px); overflow-y: auto;
+  }
+  .layout-topbar .nav.open { display: flex; }
+  .layout-topbar .nav a { padding: 13px 14px; font-size: 16px; }
+  .menu-backdrop { display: block; position: fixed; inset: 54px 0 0 0; background: rgba(0,0,0,.35); z-index: 25; }
+  .hide-mobile { display: none; }
+  .pos-btn { padding: 8px 10px; }
+  .branch-select { max-width: 118px; padding: 6px 4px; font-size: 13px; }
+  .branch-chip { max-width: 120px; overflow: hidden; text-overflow: ellipsis; font-size: 13px; padding: 6px 8px; }
+  .user-menu { margin-left: 0; }
+  .user-btn { padding: 4px; }
+  .user-name { display: none; }
+
+  /* ----- Trang ----- */
+  .page { padding: 12px; }
+  .page-head { margin-bottom: 12px; }
+  .page-head h1 { font-size: 19px; }
+  .page-head h1 span { display: block; margin-top: 2px; }
+  .card { padding: 12px; }
+  .card h2 { flex-wrap: wrap; }
+  .toolbar { gap: 6px; }
+  .toolbar > .input, .toolbar > .select, .input.search { width: 100%; flex: 1 1 100%; }
+  .toolbar > input[type="date"] { flex: 1 1 38%; width: auto; }
+  .toolbar > span[style] { margin-left: 0 !important; width: 100%; }
+  .tabs { overflow-x: auto; max-width: 100%; flex-wrap: nowrap; -webkit-overflow-scrolling: touch; }
+  .tabs button { white-space: nowrap; }
+  .grid { gap: 12px; }
+  .grid-4 { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .kpi { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .kpi-icon { width: 34px; height: 34px; font-size: 16px; border-radius: 10px; }
+  .kpi-value { font-size: 19px; }
+  .chart { height: 190px; }
+  .form-grid { grid-template-columns: 1fr; }
+  .detail-grid { grid-template-columns: 1fr 1fr !important; }
+  .list-item { flex-wrap: wrap; }
+
+  /* ----- Bảng → dạng thẻ (nhãn cột lấy từ data-label) ----- */
+  .table-wrap { overflow-x: visible; }
+  table.table thead { display: none; }
+  table.table, table.table tbody, table.table tfoot, table.table tr { display: block; width: 100%; }
+  table.table tr { padding: 10px 2px; border-bottom: 1px solid var(--border); }
+  table.table tbody tr:last-child { border-bottom: none; }
+  table.table td {
+    display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    padding: 3px 0; border: none; text-align: right; min-height: 26px;
+  }
+  table.table td::before { content: attr(data-label); color: var(--muted); font-size: 12.5px; font-weight: 400; text-align: left; flex-shrink: 0; }
+  table.table td[data-label=""]::before { content: none; }
+  table.table td[data-label=""] { justify-content: flex-end; }
+  table.table td.detail, table.table td.empty { display: block; text-align: left; }
+  table.table tr.clickable:hover td { background: none; }
+  table.table tr.selected { background: var(--brand-soft); border-radius: 8px; }
+  table.table tr.selected td { background: none; }
+  table.table tfoot td { background: none; }
+  .detail { padding: 10px !important; border-radius: 8px; }
+
+  /* ----- Hộp thoại toàn màn hình ----- */
+  .modal-backdrop { padding: 0; align-items: stretch; }
+  .modal, .modal.wide { width: 100%; height: 100%; max-height: 100vh; border-radius: 0; }
+  .modal-foot .btn { flex: 1; justify-content: center; padding: 12px; }
+
+  .auth-card { padding: 22px; }
+  .toast { left: 12px; right: 12px; bottom: 84px; text-align: center; }
+
+  /* ----- Bán hàng ----- */
+  .pos { height: auto; min-height: 100vh; padding-bottom: 78px; }
+  .pos .topbar { flex-wrap: wrap; height: auto; padding: 8px 10px; gap: 8px; }
+  .pos .topbar .logo { margin-right: auto; font-size: 16px; }
+  .pos-search { order: 10; flex: 1 1 100%; max-width: none; }
+  .pos-body { padding: 10px; gap: 10px; grid-template-columns: 1fr; }
+  .pos-cart { padding: 0 12px; }
+  .pos-cart .table-wrap { overflow: visible; }
+  .pos-cart .empty { padding: 40px 10px !important; }
+  .pos-row .input { width: 140px; }
+  .pos-paybar {
+    display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+    align-items: center; justify-content: space-between; gap: 12px;
+    padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+    background: #fff; box-shadow: 0 -4px 16px rgba(0,0,0,.12);
+  }
+  .pos-paybar .btn { flex: 1; justify-content: center; max-width: 200px; }
+  .ac-list { max-height: 60vh; }
+}
+
+@media (max-width: 768px) {
+  table.table td.mobile-hide { display: none; }
+  table.table td.card-title { display: block; text-align: left; font-size: 15px; padding-bottom: 4px; }
+  table.table td.card-title::before { content: none; }
+}
+
+@media (max-width: 768px) {
+  /* Nhãn bên trái, toàn bộ giá trị dồn về phải (kể cả khi ô có nhiều phần tử) */
+  table.table td { justify-content: flex-end; flex-wrap: wrap; column-gap: 6px; }
+  table.table td::before { margin-right: auto; }
+}

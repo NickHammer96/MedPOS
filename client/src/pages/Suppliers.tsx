@@ -26,8 +26,8 @@ export default function Suppliers() {
               {data?.length === 0 && <tr><td colSpan={8} className="empty">Chưa có nhà cung cấp</td></tr>}
               {data?.map((s) => (
                 <tr key={s.id}>
-                  <td>{s.code}</td>
-                  <td className="bold">{s.name}</td>
+                  <td className="mobile-hide">{s.code}</td>
+                  <td className="bold card-title">{s.name}</td>
                   <td>{s.phone || '—'}</td>
                   <td>{s.address || '—'}</td>
                   <td>{s.tax_code || '—'}</td>

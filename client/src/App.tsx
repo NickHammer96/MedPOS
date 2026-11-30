@@ -1,7 +1,8 @@
-import { Link, NavLink, Navigate, Outlet, Route, Routes } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, NavLink, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { AdminOnly, AuthGate, BranchSwitcher, RequireBranch, useAuth, UserMenu } from './components/auth';
 import { Logo } from './components/Logo';
-import { ToastHost } from './components/ui';
+import { ToastHost, useResponsiveTables } from './components/ui';
 import Customers from './pages/Customers';
 import Dashboard from './pages/Dashboard';
 import Invoices from './pages/Invoices';
@@ -26,11 +27,20 @@ function Layout() {
     ['/staff', 'Nhân viên', true],
     ['/settings', 'Thiết lập', true],
   ];
+  const [menuOpen, setMenuOpen] = useState(false);
+  const location = useLocation();
+  useEffect(() => setMenuOpen(false), [location.pathname]);
+  const mainRef = useRef<HTMLElement>(null);
+  useResponsiveTables(mainRef);
+
   return (
     <>
       <header className="topbar layout-topbar">
+        <button className="menu-toggle" aria-label="Mở menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
+          {menuOpen ? '✕' : '☰'}
+        </button>
         <Logo />
-        <nav className="nav">
+        <nav className={`nav ${menuOpen ? 'open' : ''}`}>
           {links
             .filter(([, , adminOnly]) => isAdmin || !adminOnly)
             .map(([to, label]) => (
@@ -40,11 +50,12 @@ function Layout() {
             ))}
         </nav>
         <BranchSwitcher />
-        <Link to="/pos" className="pos-btn">🛒 Bán hàng</Link>
+        <Link to="/pos" className="pos-btn" title="Bán hàng">🛒<span className="hide-mobile"> Bán hàng</span></Link>
         <UserMenu />
       </header>
       {/* key theo chi nhánh: đổi chi nhánh thì các trang tải lại dữ liệu */}
-      <main className="page" key={branchId ?? 'all'}>
+      {menuOpen && <div className="menu-backdrop" onClick={() => setMenuOpen(false)} />}
+      <main className="page" key={branchId ?? 'all'} ref={mainRef}>
         <Outlet />
       </main>
     </>

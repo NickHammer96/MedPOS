@@ -72,8 +72,8 @@ export default function Products() {
               {products?.map((p) => (
                 <Fragment key={p.id}>
                   <tr className={`clickable ${expanded === p.id ? 'selected' : ''}`} onClick={() => setExpanded(expanded === p.id ? null : p.id)}>
-                    <td className="nowrap">{p.code}</td>
-                    <td>
+                    <td className="nowrap mobile-hide">{p.code}</td>
+                    <td className="card-title">
                       <div className="bold">{p.name}</div>
                       <div className="small muted">
                         {p.active_ingredient}
@@ -81,10 +81,10 @@ export default function Products() {
                       </div>
                     </td>
                     {showBranch && <td className="nowrap">{p.branch_name}</td>}
-                    <td>{p.category_name || '—'}</td>
-                    <td>{p.base_unit}</td>
-                    <td className="r">{money(p.sale_price)}</td>
-                    {isAdmin && <td className="r muted">{money(p.cost_price)}</td>}
+                    <td className="mobile-hide">{p.category_name || '—'}</td>
+                    <td className="mobile-hide">{p.base_unit}</td>
+                    <td className="r">{money(p.sale_price)} <span className="small muted">/{p.base_unit}</span></td>
+                    {isAdmin && <td className="r muted mobile-hide">{money(p.cost_price)}</td>}
                     <td className="r">
                       <span className={p.stock <= p.min_stock ? 'badge ' + (p.stock === 0 ? 'red' : 'yellow') : 'bold'}>{qty(p.stock)}</span>
                       {p.expired_stock > 0 && <div className="small down">+{qty(p.expired_stock)} hết hạn</div>}

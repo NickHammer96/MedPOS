@@ -26,8 +26,8 @@ export default function Customers() {
               {data?.length === 0 && <tr><td colSpan={7} className="empty">Chưa có khách hàng</td></tr>}
               {data?.map((c) => (
                 <tr key={c.id} className="clickable" onClick={() => setViewing(c.id)}>
-                  <td>{c.code}</td>
-                  <td className="bold">{c.name}</td>
+                  <td className="mobile-hide">{c.code}</td>
+                  <td className="bold card-title">{c.name}</td>
                   <td>{c.phone || '—'}</td>
                   <td>{c.address || '—'}</td>
                   <td>{fmtDate(c.created_at)}</td>

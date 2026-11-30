@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { api, Customer, fmtDateTime, Invoice, money, PAYMENT_LABEL, Product, qty } from '../api';
 import { BranchSwitcher, useAuth, UserMenu } from '../components/auth';
 import { Logo } from '../components/Logo';
-import { Autocomplete, ExpiryBadge, Modal, toast } from '../components/ui';
+import { Autocomplete, ExpiryBadge, Modal, toast, useResponsiveTables } from '../components/ui';
 
 interface Line {
   key: string;
@@ -31,6 +31,8 @@ export default function POS() {
   const [receipt, setReceipt] = useState<Invoice | null>(null);
   const [newCustomer, setNewCustomer] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  useResponsiveTables(rootRef);
 
   const subtotal = lines.reduce((s, l) => s + l.unit_price * l.quantity, 0);
   const total = Math.max(0, subtotal - discount);
@@ -88,6 +90,7 @@ export default function POS() {
       reset(false);
     } catch (e) {
       setError((e as Error).message);
+      toast((e as Error).message, true);
     } finally {
       setSaving(false);
     }
@@ -108,7 +111,7 @@ export default function POS() {
     .filter((v, i, a) => v > 0 && a.indexOf(v) === i);
 
   return (
-    <div className="pos">
+    <div className="pos" ref={rootRef}>
       <header className="topbar">
         <Logo />
         <Autocomplete<Product>
@@ -130,8 +133,8 @@ export default function POS() {
         />
         <div style={{ marginLeft: 'auto', display: 'flex', gap: 8, alignItems: 'center' }}>
           <BranchSwitcher allowAll={false} />
-          <Link to="/invoices" className="pos-btn" style={{ background: 'rgba(255,255,255,.15)', color: '#fff' }}>Hóa đơn</Link>
-          <Link to={isAdmin ? '/' : '/products'} className="pos-btn" style={{ background: 'rgba(255,255,255,.15)', color: '#fff' }}>← Quản lý</Link>
+          <Link to="/invoices" className="pos-btn hide-mobile" style={{ background: 'rgba(255,255,255,.15)', color: '#fff' }}>Hóa đơn</Link>
+          <Link to={isAdmin ? '/' : '/products'} className="pos-btn" style={{ background: 'rgba(255,255,255,.15)', color: '#fff' }} title="Về trang quản lý">←<span className="hide-mobile"> Quản lý</span></Link>
           <UserMenu />
         </div>
       </header>
@@ -164,8 +167,8 @@ export default function POS() {
                   const over = (usedBase.get(l.product.id) || 0) > l.product.stock;
                   return (
                     <tr key={l.key}>
-                      <td className="muted">{i + 1}</td>
-                      <td>
+                      <td className="muted mobile-hide">{i + 1}</td>
+                      <td className="card-title">
                         <div className="bold">{l.product.name}</div>
                         <div className="small muted">
                           {l.product.code} · HSD gần nhất: <ExpiryBadge date={l.product.nearest_expiry} />
@@ -293,6 +296,16 @@ export default function POS() {
             )}
           </div>
         </div>
+      </div>
+
+      <div className="pos-paybar">
+        <div>
+          <div className="small muted">Khách cần trả · {lines.length} mặt hàng</div>
+          <div className="bold" style={{ fontSize: 21, color: 'var(--brand)' }}>{money(total)}</div>
+        </div>
+        <button className="btn primary lg" onClick={checkout} disabled={saving || lines.length === 0}>
+          {saving ? 'Đang xử lý...' : 'Thanh toán'}
+        </button>
       </div>
 
       {receipt && <ReceiptModal invoice={receipt} onClose={() => { setReceipt(null); searchRef.current?.focus(); }} />}
