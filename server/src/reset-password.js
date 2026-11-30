@@ -23,6 +23,7 @@ if (!u) {
   console.error(`Không tìm thấy tài khoản "${username}".`);
   process.exit(1);
 }
-db.prepare('UPDATE users SET password_hash = ?, active = 1 WHERE id = ?').run(hashPassword(password), u.id);
+db.prepare('UPDATE users SET password_hash = ?, active = 1, failed_attempts = 0, locked_until = NULL WHERE id = ?')
+  .run(hashPassword(password), u.id);
 db.prepare('DELETE FROM sessions WHERE user_id = ?').run(u.id);
 console.log(`Đã đặt lại mật khẩu và mở khóa tài khoản "${username}".`);

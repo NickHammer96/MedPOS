@@ -145,6 +145,7 @@ Chuột phải `scripts\windows\update-medpos.ps1` rồi chọn **Run with Power
 |---|---|
 | `https://tenmien.vn` báo lỗi 502 / 1033 | MedPOS hoặc tunnel chưa chạy. Mở http://localhost:4000 trên máy quầy để kiểm tra. Xem `logs\medpos.log`. Kiểm tra dịch vụ `cloudflared` trong `services.msc` |
 | Trang báo "MedPOS chưa được thiết lập" | Chưa tạo tài khoản chủ. Làm Bước 5 trên máy quầy |
+| Báo "Tài khoản đang tạm khóa" | Do nhập sai mật khẩu 5 lần liên tiếp. Chờ 15 phút, hoặc chủ cửa hàng vào **Thiết lập** → bấm **Mở khóa**. Đăng nhập trên chính máy quầy (http://localhost:4000) không bị khóa |
 | Quên mật khẩu nhân viên | Chủ cửa hàng vào **Thiết lập** → Sửa → đặt lại mật khẩu |
 | Quên mật khẩu chủ cửa hàng | Trên máy quầy, mở PowerShell tại `C:MedPOS` và chạy `npm run reset-password -- <tên_đăng_nhập> <mật_khẩu_mới>` |
 | Sao lưu báo lỗi | Kiểm tra đường dẫn `BACKUP_DIR` có đúng không và Google Drive đã đăng nhập chưa |

@@ -166,6 +166,8 @@ function addColumn(table, column, definition) {
 }
 addColumn('invoices', 'user_id', 'INTEGER');
 addColumn('purchases', 'user_id', 'INTEGER');
+addColumn('users', 'failed_attempts', 'INTEGER NOT NULL DEFAULT 0');
+addColumn('users', 'locked_until', 'INTEGER');
 
 export class HttpError extends Error {
   constructor(status, message) {

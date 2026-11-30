@@ -121,6 +121,8 @@ export interface User {
   role: 'admin' | 'staff';
   active?: number;
   created_at?: string;
+  failed_attempts?: number;
+  locked_until?: number | null;
 }
 
 async function request<T>(method: string, url: string, body?: unknown): Promise<T> {

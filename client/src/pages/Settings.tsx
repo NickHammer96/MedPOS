@@ -28,6 +28,16 @@ function Users() {
   const { data, reload } = useFetch<User[]>('/users');
   const [editing, setEditing] = useState<User | 'new' | null>(null);
 
+  const unlock = async (u: User) => {
+    try {
+      await api.post(`/users/${u.id}/unlock`);
+      toast(`Đã mở khóa tài khoản ${u.username}`);
+      reload();
+    } catch (e) {
+      toast((e as Error).message, true);
+    }
+  };
+
   return (
     <div className="card">
       <h2>
@@ -36,6 +46,8 @@ function Users() {
       </h2>
       <p className="small muted" style={{ marginTop: -6, marginBottom: 12 }}>
         <b>Chủ cửa hàng</b>: toàn quyền. <b>Nhân viên</b>: bán hàng, xem hàng hóa, hóa đơn và quản lý khách hàng; không xem được báo cáo, lợi nhuận, nhập hàng và không hủy được hóa đơn.
+        <br />
+        Tài khoản nhập sai mật khẩu nhiều lần liên tiếp sẽ bị <b>tạm khóa</b> (không áp dụng khi đăng nhập trên chính máy quầy). Bấm <b>Mở khóa</b> để cho đăng nhập lại ngay.
       </p>
       <div className="table-wrap">
         <table className="table">
@@ -46,9 +58,22 @@ function Users() {
                 <td className="bold">{u.full_name}{u.id === me.id && <span className="muted small"> (bạn)</span>}</td>
                 <td>{u.username}</td>
                 <td>{u.role === 'admin' ? <span className="badge blue">Chủ cửa hàng</span> : <span className="badge gray">Nhân viên</span>}</td>
-                <td>{u.active ? <span className="badge green">Đang hoạt động</span> : <span className="badge red">Đã khóa</span>}</td>
+                <td>
+                  {!u.active ? (
+                    <span className="badge red">Đã khóa</span>
+                  ) : u.locked_until ? (
+                    <span className="badge yellow" title="Do nhập sai mật khẩu nhiều lần">Tạm khóa đến {hhmm(u.locked_until)}</span>
+                  ) : (
+                    <span className="badge green">Đang hoạt động</span>
+                  )}
+                </td>
                 <td>{fmtDate(u.created_at)}</td>
-                <td className="r"><button className="btn sm" onClick={() => setEditing(u)}>Sửa</button></td>
+                <td className="r nowrap">
+                  {u.active && u.locked_until ? (
+                    <button className="btn sm" style={{ marginRight: 6 }} onClick={() => unlock(u)}>Mở khóa</button>
+                  ) : null}
+                  <button className="btn sm" onClick={() => setEditing(u)}>Sửa</button>
+                </td>
               </tr>
             ))}
           </tbody>
@@ -175,6 +200,11 @@ function Backups() {
       )}
     </div>
   );
+}
+
+function hhmm(ms: number) {
+  const d = new Date(ms);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
 function toLocal(iso: string) {

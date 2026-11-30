@@ -140,15 +140,48 @@ authRouter.post('/setup', (req, res) => {
   res.json({ user: publicUser(user) });
 });
 
+// Khóa tạm từng tài khoản: sai LOGIN_MAX_FAILS lần liên tiếp → khóa LOGIN_LOCK_MINUTES phút.
+// Chặn dò mật khẩu từ nhiều IP khác nhau (giới hạn theo IP ở trên không chặn được trường hợp này).
+// Đăng nhập trên chính máy quầy (localhost) không bị khóa, để kẻ xấu không thể khóa chủ cửa hàng ra ngoài.
+const MAX_FAILS = Math.max(3, Number(process.env.LOGIN_MAX_FAILS || 5));
+const LOCK_MINUTES = Math.max(1, Number(process.env.LOGIN_LOCK_MINUTES || 15));
+
+function lockMessage(lockedUntil) {
+  const t = new Date(lockedUntil);
+  const hhmm = `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
+  return `Tài khoản đang tạm khóa do nhập sai mật khẩu ${MAX_FAILS} lần. Vui lòng thử lại sau ${hhmm}, hoặc nhờ chủ cửa hàng mở khóa.`;
+}
+
 authRouter.post('/login', (req, res) => {
   const ip = clientIp(req);
-  if (tooManyFailures(ip)) throw new HttpError(429, 'Bạn đã nhập sai quá nhiều lần. Vui lòng thử lại sau 15 phút.');
+  const local = isLocalRequest(req);
+  if (!local && tooManyFailures(ip)) {
+    throw new HttpError(429, 'Bạn đã nhập sai quá nhiều lần. Vui lòng thử lại sau 15 phút.');
+  }
   const { username, password } = req.body;
   const u = db.prepare('SELECT * FROM users WHERE username = ?').get(String(username || '').trim());
-  if (!u || !u.active || !verifyPassword(String(password || ''), u.password_hash)) {
+
+  if (u && !local && u.locked_until && u.locked_until > Date.now()) {
     recordFailure(ip);
-    throw new HttpError(401, 'Sai tên đăng nhập hoặc mật khẩu');
+    throw new HttpError(423, lockMessage(u.locked_until));
   }
+
+  if (!u || !u.active || !verifyPassword(String(password || ''), u.password_hash)) {
+    if (!local) recordFailure(ip);
+    if (u && u.active && !local) {
+      const fails = (u.locked_until && u.locked_until <= Date.now() ? 0 : u.failed_attempts) + 1;
+      if (fails >= MAX_FAILS) {
+        const until = Date.now() + LOCK_MINUTES * 60 * 1000;
+        db.prepare('UPDATE users SET failed_attempts = 0, locked_until = ? WHERE id = ?').run(until, u.id);
+        console.warn(`[Bảo mật] Tạm khóa tài khoản "${u.username}" ${LOCK_MINUTES} phút (IP gần nhất: ${ip})`);
+        throw new HttpError(423, lockMessage(until));
+      }
+      db.prepare('UPDATE users SET failed_attempts = ?, locked_until = NULL WHERE id = ?').run(fails, u.id);
+    }
+    // Cùng một thông báo cho mọi trường hợp, để không lộ tên đăng nhập nào có thật
+    throw new HttpError(401, `Sai tên đăng nhập hoặc mật khẩu. Lưu ý: nhập sai ${MAX_FAILS} lần liên tiếp, tài khoản sẽ bị tạm khóa ${LOCK_MINUTES} phút.`);
+  }
+  db.prepare('UPDATE users SET failed_attempts = 0, locked_until = NULL WHERE id = ?').run(u.id);
   failures.delete(ip);
   startSession(req, res, u.id);
   res.json({ user: publicUser(u) });
@@ -194,10 +227,22 @@ export const usersRouter = express.Router();
 usersRouter.use(requireAdmin);
 
 usersRouter.get('/', (req, res) => {
-  res.json(db.prepare('SELECT id, username, full_name, role, active, created_at FROM users ORDER BY id').all());
+  const rows = db
+    .prepare('SELECT id, username, full_name, role, active, created_at, failed_attempts, locked_until FROM users ORDER BY id')
+    .all();
+  const now = Date.now();
+  for (const r of rows) if (r.locked_until && r.locked_until <= now) r.locked_until = null;
+  res.json(rows);
 });
 
 usersRouter.post('/', (req, res) => res.json(publicUser(createUser(req.body))));
+
+// Mở khóa tài khoản bị tạm khóa do nhập sai mật khẩu
+usersRouter.post('/:id/unlock', (req, res) => {
+  const r = db.prepare('UPDATE users SET failed_attempts = 0, locked_until = NULL WHERE id = ?').run(Number(req.params.id));
+  if (!r.changes) throw new HttpError(404, 'Không tìm thấy tài khoản');
+  res.json({ ok: true });
+});
 
 usersRouter.put('/:id', (req, res) => {
   const id = Number(req.params.id);
@@ -211,7 +256,8 @@ usersRouter.put('/:id', (req, res) => {
   }
   db.prepare('UPDATE users SET full_name = ?, role = ?, active = ? WHERE id = ?').run(fullName, role, active, id);
   if (req.body.password) {
-    db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hashPassword(checkPassword(req.body.password)), id);
+    db.prepare('UPDATE users SET password_hash = ?, failed_attempts = 0, locked_until = NULL WHERE id = ?')
+      .run(hashPassword(checkPassword(req.body.password)), id);
   }
   if (!active || req.body.password) db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id);
   res.json({ ok: true });

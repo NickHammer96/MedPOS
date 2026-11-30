@@ -20,7 +20,7 @@
 | **Thiết lập** | Tài khoản nhân viên (chủ cửa hàng / nhân viên), sao lưu dữ liệu |
 
 ### Bảo mật & vận hành
-- **Đăng nhập & phân quyền**: chủ cửa hàng toàn quyền; nhân viên chỉ bán hàng, xem hàng hóa/hóa đơn, quản lý khách hàng. Mật khẩu mã hóa scrypt, phiên đăng nhập 30 ngày, chặn dò mật khẩu.
+- **Đăng nhập & phân quyền**: chủ cửa hàng toàn quyền; nhân viên chỉ bán hàng, xem hàng hóa/hóa đơn, quản lý khách hàng. Mật khẩu mã hóa scrypt, phiên đăng nhập 30 ngày, chặn dò mật khẩu theo IP và **tạm khóa từng tài khoản** sau 5 lần sai liên tiếp (chủ cửa hàng mở khóa được trong Thiết lập).
 - **Tài khoản đầu tiên** chỉ tạo được trên chính máy chạy MedPOS (không tạo được qua Internet).
 - **Sao lưu tự động** mỗi 24 giờ, giữ 30 bản; có thể lưu thẳng vào thư mục Google Drive.
 - **Ghi nhận người bán** trên từng hóa đơn.
