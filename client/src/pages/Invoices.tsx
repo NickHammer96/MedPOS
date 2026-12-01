@@ -70,7 +70,7 @@ export default function Invoices() {
 }
 
 function InvoiceDetail({ id, onChanged }: { id: number; onChanged: () => void }) {
-  const { isAdmin } = useAuth();
+  const { isAdmin, can } = useAuth();
   const { data: inv, reload } = useFetch<Invoice>(`/invoices/${id}`);
   if (!inv) return <div className="muted">Đang tải...</div>;
 
@@ -102,7 +102,7 @@ function InvoiceDetail({ id, onChanged }: { id: number; onChanged: () => void })
       <ReceiptBody invoice={inv} />
       {inv.note && <div className="muted" style={{ marginTop: 6 }}>Ghi chú: {inv.note}</div>}
       <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 10 }}>
-        {isAdmin && inv.status === 'completed' && <button className="btn danger" onClick={cancel}>Hủy hóa đơn</button>}
+        {can('cancel_invoice') && inv.status === 'completed' && <button className="btn danger" onClick={cancel}>Hủy hóa đơn</button>}
         {isAdmin && inv.status === 'cancelled' && <button className="btn danger" onClick={remove}>🗑 Xóa hẳn hóa đơn</button>}
       </div>
     </div>

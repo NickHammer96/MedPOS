@@ -6,7 +6,7 @@
 //                    Đây là bước DUY NHẤT làm thay đổi tồn kho.
 import express from 'express';
 import { AIError, aiPublicInfo, chatJson, transcribe } from './ai/index.js';
-import { requireAdmin } from './auth.js';
+import { requirePerm } from './auth.js';
 import { writeBranch } from './branch.js';
 import { db, HttpError, nextCode } from './db.js';
 import { createPurchase } from './services.js';
@@ -342,7 +342,7 @@ export const commitVoiceIntake = db.transaction((input, branchId, userId) => {
 
 // ---------- API ----------
 export const voiceRouter = express.Router();
-voiceRouter.use(requireAdmin);
+voiceRouter.use(requirePerm('purchases'));
 
 // Giới hạn số lần gọi AI để không vượt hạn mức miễn phí (mỗi tài khoản)
 const hits = new Map();

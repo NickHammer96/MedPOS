@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { api, Branch, fmtDate, fmtDateTime, User } from '../api';
+import { api, Branch, fmtDate, fmtDateTime, User, Perm, PERMS, ROLE_LABEL } from '../api';
 import { useAuth } from '../components/auth';
 import { PasswordField } from '../components/PasswordField';
 import { isStrong } from '../passwordPolicy';
@@ -29,9 +29,10 @@ export default function Settings() {
 
 /** Trang riêng "Nhân viên" trên menu: quản lý tài khoản nhân viên */
 export function StaffPage() {
+  const { isAdmin, branchName } = useAuth();
   return (
     <>
-      <div className="page-head"><h1>Nhân viên</h1></div>
+      <div className="page-head"><h1>Nhân viên{!isAdmin && <span className="muted" style={{ fontSize: 14, fontWeight: 400 }}> · {branchName}</span>}</h1></div>
       <Users />
     </>
   );
@@ -120,7 +121,9 @@ function BranchForm({ branch, onClose, onSaved }: { branch: Branch | null; onClo
 }
 
 function Users() {
-  const { user: me } = useAuth();
+  const { user: me, isAdmin } = useAuth();
+  /** Quản lý chi nhánh chỉ sửa được nhân viên thường (không phải chính mình) */
+  const canManage = (u: User) => isAdmin || (u.role === 'staff' && u.id !== me.id);
   const { data, reload } = useFetch<User[]>('/users');
   const [editing, setEditing] = useState<User | 'new' | null>(null);
 
@@ -152,19 +155,22 @@ function Users() {
         <button className="btn primary sm" onClick={() => setEditing('new')}>+ Thêm tài khoản</button>
       </h2>
       <p className="small muted" style={{ marginTop: -6, marginBottom: 12 }}>
-        <b>Chủ cửa hàng</b>: toàn quyền. <b>Nhân viên</b>: bán hàng, xem hàng hóa, hóa đơn và quản lý khách hàng; không xem được báo cáo, lợi nhuận, nhập hàng và không hủy được hóa đơn.
+        <b>Chủ cửa hàng</b>: toàn quyền, mọi chi nhánh. <b>Quản lý chi nhánh</b>: làm việc ở 1 chi nhánh, quản lý được tài khoản nhân viên của chi nhánh đó.
+        {' '}<b>Nhân viên</b>: bán hàng, xem hàng hóa, hóa đơn, khách hàng. Bấm <b>Sửa</b> để cấp thêm quyền (nhập hàng, xem báo cáo...).
+        {' '}Xóa dữ liệu, chi nhánh, sao lưu: chỉ chủ cửa hàng.
         <br />
         Tài khoản nhập sai mật khẩu nhiều lần liên tiếp sẽ bị <b>tạm khóa</b> (không áp dụng khi đăng nhập trên chính máy quầy). Bấm <b>Mở khóa</b> để cho đăng nhập lại ngay.
       </p>
       <div className="table-wrap">
         <table className="table">
-          <thead><tr><th>Họ tên</th><th>Tên đăng nhập</th><th>Vai trò</th><th>Chi nhánh</th><th>Trạng thái</th><th>Ngày tạo</th><th /></tr></thead>
+          <thead><tr><th>Họ tên</th><th>Tên đăng nhập</th><th>Vai trò</th><th>Quyền thêm</th><th>Chi nhánh</th><th>Trạng thái</th><th>Ngày tạo</th><th /></tr></thead>
           <tbody>
             {data?.map((u) => (
               <tr key={u.id}>
                 <td className="bold">{u.full_name}{u.id === me.id && <span className="muted small"> (bạn)</span>}</td>
                 <td>{u.username}</td>
-                <td>{u.role === 'admin' ? <span className="badge blue">Chủ cửa hàng</span> : <span className="badge gray">Nhân viên</span>}</td>
+                <td><span className={`badge ${u.role === 'admin' ? 'blue' : u.role === 'manager' ? 'yellow' : 'gray'}`}>{ROLE_LABEL[u.role]}</span></td>
+                <td className="small">{u.role === 'admin' ? <span className="muted">Toàn quyền</span> : u.permissions?.length ? <span className="perm-tags">{PERMS.filter(([p]) => u.permissions!.includes(p)).map(([p, , short]) => <span key={p} className="badge blue">{short}</span>)}</span> : <span className="muted">Chỉ bán hàng</span>}</td>
                 <td>{u.role === 'admin' ? <span className="muted">Tất cả</span> : u.branch_name || <span className="badge red">Chưa gán</span>}</td>
                 <td>
                   {!u.active ? (
@@ -177,11 +183,11 @@ function Users() {
                 </td>
                 <td>{fmtDate(u.created_at)}</td>
                 <td className="r nowrap">
-                  {u.active && u.locked_until ? (
+                  {canManage(u) && u.active && u.locked_until ? (
                     <button className="btn sm" style={{ marginRight: 6 }} onClick={() => unlock(u)}>Mở khóa</button>
                   ) : null}
-                  <button className="btn sm" onClick={() => setEditing(u)}>Sửa</button>
-                  {u.id !== me.id && <button className="btn sm danger" style={{ marginLeft: 6 }} onClick={() => remove(u)}>Xóa</button>}
+                  {canManage(u) && <button className="btn sm" onClick={() => setEditing(u)}>Sửa</button>}
+                  {canManage(u) && u.id !== me.id && <button className="btn sm danger" style={{ marginLeft: 6 }} onClick={() => remove(u)}>Xóa</button>}
                 </td>
               </tr>
             ))}
@@ -200,12 +206,15 @@ function Users() {
 }
 
 function UserForm({ user, onClose, onSaved }: { user: User | null; onClose: () => void; onSaved: () => void }) {
-  const { branches, branchId } = useAuth();
+  const { branches, branchId, isAdmin, user: me } = useAuth();
+  // Quản lý chi nhánh chỉ cấp được các quyền mình đang có
+  const grantable = PERMS.filter(([p]) => isAdmin || me.permissions?.includes(p));
   const [f, setF] = useState({
-    branch_id: user?.branch_id ? String(user.branch_id) : branchId ? String(branchId) : '',
+    branch_id: user?.branch_id ? String(user.branch_id) : branchId ? String(branchId) : isAdmin ? '' : String(me.branch_id ?? ''),
     full_name: user?.full_name || '',
     username: user?.username || '',
     role: user?.role || 'staff',
+    permissions: user?.permissions || ([] as Perm[]),
     active: user ? !!user.active : true,
     password: '',
   });
@@ -213,7 +222,7 @@ function UserForm({ user, onClose, onSaved }: { user: User | null; onClose: () =
 
   const save = async () => {
     setError('');
-    if (f.role === 'staff' && !f.branch_id) return setError('Vui lòng chọn chi nhánh làm việc cho nhân viên');
+    if (f.role !== 'admin' && !f.branch_id) return setError('Vui lòng chọn chi nhánh làm việc cho nhân viên');
     if ((!user || f.password) && !isStrong(f.password, f.username)) {
       return setError('Mật khẩu chưa đủ mạnh, hãy xem các điều kiện bên dưới ô mật khẩu');
     }
@@ -242,15 +251,30 @@ function UserForm({ user, onClose, onSaved }: { user: User | null; onClose: () =
         </div>
         <div className="field">
           <label>Vai trò</label>
-          <select className="select" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value as User['role'] })}>
-            <option value="staff">Nhân viên</option>
-            <option value="admin">Chủ cửa hàng</option>
-          </select>
+          {isAdmin ? (
+            <select
+              className="select"
+              value={f.role}
+              onChange={(e) => {
+                const role = e.target.value as User['role'];
+                // Chọn "Quản lý chi nhánh" → mặc định có đủ quyền; về "Nhân viên" → chỉ bán hàng (vẫn chỉnh được bên dưới)
+                setF({ ...f, role, permissions: role === 'manager' ? PERMS.map(([p]) => p) : role === 'staff' && f.role === 'manager' ? [] : f.permissions });
+              }}
+            >
+              <option value="staff">Nhân viên</option>
+              <option value="manager">Quản lý chi nhánh</option>
+              <option value="admin">Chủ cửa hàng</option>
+            </select>
+          ) : (
+            <div className="bold" style={{ padding: '8px 0' }}>Nhân viên</div>
+          )}
         </div>
         <div className="field">
-          <label>Chi nhánh làm việc {f.role === 'staff' && '*'}</label>
+          <label>Chi nhánh làm việc {f.role !== 'admin' && '*'}</label>
           {f.role === 'admin' ? (
             <div className="muted" style={{ padding: '8px 0' }}>Chủ cửa hàng xem được tất cả chi nhánh</div>
+          ) : !isAdmin ? (
+            <div className="bold" style={{ padding: '8px 0' }}>🏪 {branches.find((b) => String(b.id) === f.branch_id)?.name}</div>
           ) : (
             <select className="select" value={f.branch_id} onChange={(e) => setF({ ...f, branch_id: e.target.value })}>
               <option value="">— Chọn chi nhánh —</option>
@@ -260,6 +284,24 @@ function UserForm({ user, onClose, onSaved }: { user: User | null; onClose: () =
             </select>
           )}
         </div>
+        {f.role !== 'admin' && (
+          <div className="field full">
+            <label>Quyền (ngoài bán hàng, xem hàng hóa, hóa đơn, khách hàng – ai cũng có)</label>
+            <div className="perm-grid">
+              {grantable.map(([p, label]) => (
+                <label key={p} className={`perm-item ${f.permissions.includes(p) ? 'on' : ''}`}>
+                  <input
+                    type="checkbox"
+                    checked={f.permissions.includes(p)}
+                    onChange={(e) => setF({ ...f, permissions: e.target.checked ? [...f.permissions, p] : f.permissions.filter((x) => x !== p) })}
+                  />
+                  {label}
+                </label>
+              ))}
+            </div>
+            {f.role === 'manager' && <p className="small muted" style={{ margin: '4px 0 0' }}>Quản lý chi nhánh còn quản lý được tài khoản nhân viên của chi nhánh mình (chỉ cấp được những quyền họ đang có).</p>}
+          </div>
+        )}
         <div className="full">
           <PasswordField
             label={user ? 'Đặt lại mật khẩu (để trống nếu không đổi)' : 'Mật khẩu *'}

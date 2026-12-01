@@ -139,11 +139,24 @@ export interface Purchase {
   }[];
 }
 
+/** Quyền thêm cho nhân viên / quản lý chi nhánh (chủ cửa hàng có tất cả) */
+export type Perm = 'products' | 'cost' | 'purchases' | 'cancel_invoice' | 'reports';
+/** [quyền, mô tả đầy đủ, tên ngắn] */
+export const PERMS: [Perm, string, string][] = [
+  ['products', 'Thêm, sửa hàng hóa và nhóm hàng', 'Sửa hàng hóa'],
+  ['cost', 'Xem giá vốn, giá trị tồn kho', 'Giá vốn'],
+  ['purchases', 'Nhập hàng, quản lý nhà cung cấp', 'Nhập hàng'],
+  ['cancel_invoice', 'Hủy hóa đơn (hàng trả lại kho)', 'Hủy hóa đơn'],
+  ['reports', 'Xem Tổng quan, Báo cáo doanh thu và lợi nhuận', 'Báo cáo'],
+];
+export const ROLE_LABEL = { admin: 'Chủ cửa hàng', manager: 'Quản lý chi nhánh', staff: 'Nhân viên' } as const;
+
 export interface User {
   id: number;
   username: string;
   full_name: string;
-  role: 'admin' | 'staff';
+  role: 'admin' | 'manager' | 'staff';
+  permissions?: Perm[];
   active?: number;
   created_at?: string;
   failed_attempts?: number;

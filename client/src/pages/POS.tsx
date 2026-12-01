@@ -20,7 +20,7 @@ function unitOptions(p: Product) {
 }
 
 export default function POS() {
-  const { isAdmin, branchId } = useAuth();
+  const { can, branchId } = useAuth();
   const [lines, setLines] = useState<Line[]>([]);
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [discount, setDiscount] = useState(0);
@@ -162,7 +162,7 @@ export default function POS() {
         <div style={{ marginLeft: 'auto', display: 'flex', gap: 8, alignItems: 'center' }}>
           <BranchSwitcher allowAll={false} />
           <Link to="/invoices" className="pos-btn hide-mobile" style={{ background: 'rgba(255,255,255,.15)', color: '#fff' }}>Hóa đơn</Link>
-          <Link to={isAdmin ? '/' : '/products'} className="pos-btn" style={{ background: 'rgba(255,255,255,.15)', color: '#fff' }} title="Về trang quản lý">←<span className="hide-mobile"> Quản lý</span></Link>
+          <Link to={can('reports') ? '/' : '/products'} className="pos-btn" style={{ background: 'rgba(255,255,255,.15)', color: '#fff' }} title="Về trang quản lý">←<span className="hide-mobile"> Quản lý</span></Link>
           <UserMenu />
         </div>
       </header>

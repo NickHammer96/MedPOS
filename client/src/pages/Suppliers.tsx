@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Can } from '../components/auth';
 import { api, money, Supplier } from '../api';
 import { toast, useDebounced, useFetch } from '../components/ui';
 import { PartyForm } from './Customers';
@@ -45,7 +46,7 @@ export default function Suppliers() {
                   <td className="r">{(s.debt || 0) > 0 ? <span className="badge red">{money(s.debt)}</span> : '0'}</td>
                   <td className="r nowrap">
                     <button className="btn sm" onClick={() => setEditing(s)}>Sửa</button>
-                    <button className="btn sm danger" style={{ marginLeft: 6 }} onClick={() => remove(s)}>Xóa</button>
+                    <Can perm="owner"><button className="btn sm danger" style={{ marginLeft: 6 }} onClick={() => remove(s)}>Xóa</button></Can>
                   </td>
                 </tr>
               ))}

@@ -180,6 +180,9 @@ addColumn('invoices', 'user_id', 'INTEGER');
 addColumn('purchases', 'user_id', 'INTEGER');
 addColumn('users', 'failed_attempts', 'INTEGER NOT NULL DEFAULT 0');
 addColumn('users', 'locked_until', 'INTEGER');
+// Phân quyền: quản lý chi nhánh (vẫn là role 'staff' + manager = 1) và danh sách quyền thêm, cách nhau dấu phẩy
+addColumn('users', 'manager', 'INTEGER NOT NULL DEFAULT 0');
+addColumn('users', 'permissions', "TEXT NOT NULL DEFAULT ''");
 
 addColumn('purchases', 'updated_at', 'TEXT');
 addColumn('purchases', 'updated_by', 'INTEGER');

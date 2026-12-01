@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { fmtDate, fmtDateTime, money, qty, todayISO } from '../api';
-import { useAuth } from '../components/auth';
+import { Can, useAuth } from '../components/auth';
 import { BarChart, useFetch } from '../components/ui';
 
 interface DashboardData {
@@ -164,7 +164,7 @@ export default function Dashboard() {
         <div className="card">
           <h2>
             Sắp hết hàng
-            <Link to="/purchases/new" className="card-link">+ Nhập hàng</Link>
+            <Can perm="purchases"><Link to="/purchases/new" className="card-link">+ Nhập hàng</Link></Can>
           </h2>
           <div className="table-wrap">
             <table className="table">

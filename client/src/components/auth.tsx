@@ -1,6 +1,6 @@
 import { createContext, FormEvent, ReactNode, useCallback, useContext, useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
-import { api, Branch, setBranchHeader, User } from '../api';
+import { api, Branch, Perm, ROLE_LABEL, setBranchHeader, User } from '../api';
 import { isStrong } from '../passwordPolicy';
 import { PasswordField } from './PasswordField';
 import { Modal, toast } from './ui';
@@ -8,6 +8,10 @@ import { Modal, toast } from './ui';
 interface AuthState {
   user: User;
   isAdmin: boolean;
+  /** Quản lý chi nhánh: quản lý được nhân viên của chi nhánh mình */
+  isManager: boolean;
+  /** Có quyền này không (chủ cửa hàng: luôn có) */
+  can: (p: Perm) => boolean;
   logout: () => Promise<void>;
   /** Danh sách chi nhánh (chủ: tất cả; nhân viên: chi nhánh của mình) */
   branches: Branch[];
@@ -124,7 +128,9 @@ function SessionProvider({ user, logout, children }: { user: User; logout: () =>
 
   const branchId = sel === 'all' ? null : Number(sel);
   const branchName = branchId ? branches.find((b) => b.id === branchId)?.name || user.branch_name || '' : 'Tất cả chi nhánh';
-  const value: AuthState = { user, isAdmin, logout, branches, branchId, branchName, setBranch, reloadBranches };
+  const isManager = user.role === 'manager';
+  const can = (p: Perm) => isAdmin || !!user.permissions?.includes(p);
+  const value: AuthState = { user, isAdmin, isManager, can, logout, branches, branchId, branchName, setBranch, reloadBranches };
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
@@ -152,6 +158,19 @@ export function BranchSwitcher({ allowAll = true }: { allowAll?: boolean }) {
 export function AdminOnly({ children }: { children: ReactNode }) {
   const { isAdmin } = useAuth();
   return isAdmin ? <>{children}</> : <Navigate to="/pos" replace />;
+}
+
+/** Trang cần một quyền: không có quyền thì về màn hình bán hàng */
+export function NeedPerm({ perm, children }: { perm: Perm | 'staff'; children: ReactNode }) {
+  const { can, isAdmin, isManager } = useAuth();
+  const ok = perm === 'staff' ? isAdmin || isManager : can(perm);
+  return ok ? <>{children}</> : <Navigate to="/pos" replace />;
+}
+
+/** Chỉ hiện phần bên trong khi có quyền ('owner' = chỉ chủ cửa hàng) */
+export function Can({ perm, children }: { perm: Perm | 'owner'; children: ReactNode }) {
+  const { can, isAdmin } = useAuth();
+  return (perm === 'owner' ? isAdmin : can(perm)) ? <>{children}</> : null;
 }
 
 function AuthShell({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
@@ -299,7 +318,7 @@ export function UserMenu() {
         <div className="menu">
           <div className="menu-head">
             <div className="bold">{user.full_name}</div>
-            <div className="small muted">@{user.username} · {user.role === 'admin' ? 'Chủ cửa hàng' : 'Nhân viên'}</div>
+            <div className="small muted">@{user.username} · {ROLE_LABEL[user.role]}</div>
           </div>
           <button onClick={() => setChanging(true)}>🔑 Đổi mật khẩu</button>
           <button onClick={logout}>↩ Đăng xuất</button>

@@ -1,7 +1,7 @@
 import { Fragment, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, fmtDate, fmtDateTime, money, Purchase, qs, qty, todayISO } from '../api';
-import { useAuth } from '../components/auth';
+import { Can, useAuth } from '../components/auth';
 import { Modal, toast, useDebounced, useFetch } from '../components/ui';
 
 export default function Purchases() {
@@ -122,6 +122,7 @@ function PurchaseDetail({ id, onChanged }: { id: number; onChanged: () => void }
         </div>
       )}
       {cancelled && (
+        <Can perm="owner">
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 10 }}>
           <button
             className="btn danger"
@@ -139,6 +140,7 @@ function PurchaseDetail({ id, onChanged }: { id: number; onChanged: () => void }
             🗑 Xóa hẳn phiếu nhập
           </button>
         </div>
+        </Can>
       )}
       {cancelling && (
         <CancelPurchaseModal

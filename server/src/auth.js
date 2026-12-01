@@ -60,12 +60,25 @@ function startSession(req, res, userId) {
   setSessionCookie(req, res, token, SESSION_DAYS * 86400);
 }
 
+/**
+ * Quyền thêm cho nhân viên / quản lý chi nhánh (chủ cửa hàng luôn có tất cả).
+ * Bán hàng, xem hàng hóa, hóa đơn, khách hàng: ai cũng có. Xóa dữ liệu, chi nhánh, sao lưu: chỉ chủ cửa hàng.
+ */
+export const PERMISSIONS = ['products', 'cost', 'purchases', 'cancel_invoice', 'reports'];
+export const permList = (u) =>
+  !u ? [] : u.role === 'admin' ? [...PERMISSIONS] : String(u.permissions || '').split(',').filter((p) => PERMISSIONS.includes(p));
+export const can = (u, perm) => permList(u).includes(perm);
+const normPerms = (arr) => (Array.isArray(arr) ? PERMISSIONS.filter((p) => arr.includes(p)) : []);
+/** Vai trò hiển thị: admin | manager | staff */
+export const roleOf = (u) => (u.role === 'admin' ? 'admin' : u.manager ? 'manager' : 'staff');
+
 const publicUser = (u) =>
   u && {
     id: u.id,
     username: u.username,
     full_name: u.full_name,
-    role: u.role,
+    role: roleOf(u),
+    permissions: permList(u),
     branch_id: u.role === 'admin' ? null : u.branch_id,
     branch_name: u.role === 'admin' || !u.branch_id ? null : db.prepare('SELECT name FROM branches WHERE id = ?').get(u.branch_id)?.name ?? null,
   };
@@ -89,6 +102,13 @@ export function requireAuth(req, res, next) {
   if (!req.user) return res.status(401).json({ error: 'Vui lòng đăng nhập' });
   next();
 }
+
+/** Cần một quyền cụ thể (chủ cửa hàng luôn qua) */
+export const requirePerm = (perm) => (req, res, next) => {
+  if (!req.user) return res.status(401).json({ error: 'Vui lòng đăng nhập' });
+  if (!can(req.user, perm)) return res.status(403).json({ error: 'Bạn không có quyền thực hiện thao tác này. Liên hệ chủ cửa hàng để được cấp quyền.' });
+  next();
+};
 
 export function requireAdmin(req, res, next) {
   if (!req.user) return res.status(401).json({ error: 'Vui lòng đăng nhập' });
@@ -227,7 +247,7 @@ function resolveUserBranch(role, branchId) {
   return id;
 }
 
-function createUser({ username, full_name, password, role, branch_id }) {
+function createUser({ username, full_name, password, role, branch_id, permissions }) {
   const name = String(username || '').trim();
   if (!/^[a-zA-Z0-9._-]{3,32}$/.test(name)) {
     throw new HttpError(400, 'Tên đăng nhập gồm 3–32 ký tự: chữ không dấu, số, dấu chấm, gạch dưới hoặc gạch ngang');
@@ -236,9 +256,11 @@ function createUser({ username, full_name, password, role, branch_id }) {
   if (db.prepare('SELECT 1 FROM users WHERE username = ?').get(name)) throw new HttpError(400, 'Tên đăng nhập đã tồn tại');
   const r2 = role === 'admin' ? 'admin' : 'staff';
   const branchId = resolveUserBranch(r2, branch_id);
+  const manager = r2 === 'staff' && role === 'manager' ? 1 : 0;
+  const perms = r2 === 'admin' ? '' : normPerms(permissions).join(',');
   const r = db
-    .prepare('INSERT INTO users (username, full_name, password_hash, role, branch_id) VALUES (?, ?, ?, ?, ?)')
-    .run(name, String(full_name).trim(), hashPassword(checkPassword(password, name)), r2, branchId);
+    .prepare('INSERT INTO users (username, full_name, password_hash, role, branch_id, manager, permissions) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(name, String(full_name).trim(), hashPassword(checkPassword(password, name)), r2, branchId, manager, perms);
   return db.prepare('SELECT * FROM users WHERE id = ?').get(r.lastInsertRowid);
 }
 
@@ -246,44 +268,83 @@ const activeAdmins = (exceptId) =>
   db.prepare("SELECT COUNT(*) AS n FROM users WHERE role = 'admin' AND active = 1 AND id != ?").get(exceptId).n;
 
 export const usersRouter = express.Router();
-usersRouter.use(requireAdmin);
+/** Chủ cửa hàng: quản lý mọi tài khoản. Quản lý chi nhánh: chỉ nhân viên thường của chi nhánh mình. */
+usersRouter.use((req, res, next) => {
+  if (!req.user) return res.status(401).json({ error: 'Vui lòng đăng nhập' });
+  if (req.user.role !== 'admin' && !(req.user.manager && req.user.branch_id)) {
+    return res.status(403).json({ error: 'Bạn không có quyền thực hiện thao tác này' });
+  }
+  next();
+});
+const isOwner = (req) => req.user.role === 'admin';
+
+/** Quản lý chi nhánh: ép dữ liệu gửi lên về nhân viên thường, đúng chi nhánh, quyền không vượt quá quyền của mình */
+function managerBody(req) {
+  if (isOwner(req)) return req.body;
+  const mine = permList(req.user);
+  return { ...req.body, role: 'staff', branch_id: req.user.branch_id, permissions: normPerms(req.body.permissions).filter((p) => mine.includes(p)) };
+}
+
+/** Quản lý chi nhánh chỉ được đụng tới nhân viên thường cùng chi nhánh (không phải chính mình) */
+function loadTarget(req, id) {
+  const u = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
+  if (!u) throw new HttpError(404, 'Không tìm thấy tài khoản');
+  if (!isOwner(req) && (u.role === 'admin' || u.manager || u.branch_id !== req.user.branch_id || u.id === req.user.id)) {
+    throw new HttpError(403, 'Bạn chỉ quản lý được tài khoản nhân viên thuộc chi nhánh của mình');
+  }
+  return u;
+}
 
 usersRouter.get('/', (req, res) => {
   const rows = db
     .prepare(
-      `SELECT u.id, u.username, u.full_name, u.role, u.active, u.created_at, u.failed_attempts, u.locked_until,
+      `SELECT u.id, u.username, u.full_name, u.role, u.manager, u.permissions, u.active, u.created_at, u.failed_attempts, u.locked_until,
          u.branch_id, b.name AS branch_name
-       FROM users u LEFT JOIN branches b ON b.id = u.branch_id ORDER BY u.id`
+       FROM users u LEFT JOIN branches b ON b.id = u.branch_id
+       WHERE @branch IS NULL OR u.branch_id = @branch ORDER BY u.id`
     )
-    .all();
+    .all({ branch: isOwner(req) ? null : req.user.branch_id });
   const now = Date.now();
-  for (const r of rows) if (r.locked_until && r.locked_until <= now) r.locked_until = null;
+  for (const r of rows) {
+    if (r.locked_until && r.locked_until <= now) r.locked_until = null;
+    r.permissions = permList(r);
+    r.role = roleOf(r);
+    delete r.manager;
+  }
   res.json(rows);
 });
 
-usersRouter.post('/', (req, res) => res.json(publicUser(createUser(req.body))));
+usersRouter.post('/', (req, res) => res.json(publicUser(createUser(managerBody(req)))));
 
 // Mở khóa tài khoản bị tạm khóa do nhập sai mật khẩu
 usersRouter.post('/:id/unlock', (req, res) => {
-  const r = db.prepare('UPDATE users SET failed_attempts = 0, locked_until = NULL WHERE id = ?').run(Number(req.params.id));
-  if (!r.changes) throw new HttpError(404, 'Không tìm thấy tài khoản');
+  loadTarget(req, Number(req.params.id));
+  db.prepare('UPDATE users SET failed_attempts = 0, locked_until = NULL WHERE id = ?').run(Number(req.params.id));
   res.json({ ok: true });
 });
 
 usersRouter.put('/:id', (req, res) => {
   const id = Number(req.params.id);
-  const u = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
-  if (!u) throw new HttpError(404, 'Không tìm thấy tài khoản');
+  const u = loadTarget(req, id);
+  req.body = managerBody(req);
+  // Quản lý sửa nhân viên: giữ nguyên các quyền chủ đã cấp mà quản lý không có
+  if (!isOwner(req)) {
+    const mine = permList(req.user);
+    req.body.permissions = [...req.body.permissions, ...permList(u).filter((p) => !mine.includes(p))];
+  }
   const role = req.body.role === 'admin' ? 'admin' : 'staff';
+  const manager = role === 'staff' && req.body.role === 'manager' ? 1 : 0;
+  const perms = role === 'admin' ? '' : normPerms(req.body.permissions).join(',');
   const active = req.body.active ? 1 : 0;
   const fullName = String(req.body.full_name || u.full_name).trim();
   if ((role !== 'admin' || !active) && u.role === 'admin' && activeAdmins(id) === 0) {
     throw new HttpError(400, 'Phải còn ít nhất một tài khoản chủ cửa hàng đang hoạt động');
   }
   const branchId = resolveUserBranch(role, req.body.branch_id);
-  db.prepare('UPDATE users SET full_name = ?, role = ?, active = ?, branch_id = ? WHERE id = ?').run(fullName, role, active, branchId, id);
-  // Đổi chi nhánh hoặc vai trò → đăng xuất để áp dụng quyền mới
-  if (u.branch_id !== branchId || u.role !== role) db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id);
+  db.prepare('UPDATE users SET full_name = ?, role = ?, active = ?, branch_id = ?, manager = ?, permissions = ? WHERE id = ?')
+    .run(fullName, role, active, branchId, manager, perms, id);
+  // Đổi chi nhánh hoặc vai trò → đăng xuất để áp dụng quyền mới (quyền chi tiết có hiệu lực ngay, không cần đăng xuất)
+  if (u.branch_id !== branchId || u.role !== role || u.manager !== manager) db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id);
   if (req.body.password) {
     db.prepare('UPDATE users SET password_hash = ?, failed_attempts = 0, locked_until = NULL WHERE id = ?')
       .run(hashPassword(checkPassword(req.body.password, u.username)), id);
@@ -295,9 +356,8 @@ usersRouter.put('/:id', (req, res) => {
 // Xóa tài khoản: chỉ khi chưa từng bán / nhập hàng (để hóa đơn cũ vẫn biết ai bán). Đã có thì cho "Ngừng hoạt động".
 usersRouter.delete('/:id', (req, res) => {
   const id = Number(req.params.id);
-  const u = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
-  if (!u) throw new HttpError(404, 'Không tìm thấy tài khoản');
   if (id === req.user.id) throw new HttpError(400, 'Không thể tự xóa tài khoản đang đăng nhập');
+  const u = loadTarget(req, id);
   if (u.role === 'admin' && db.prepare("SELECT COUNT(*) AS n FROM users WHERE role = 'admin' AND active = 1 AND id != ?").get(id).n === 0) {
     throw new HttpError(400, 'Phải còn ít nhất một tài khoản chủ cửa hàng đang hoạt động');
   }

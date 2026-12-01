@@ -1,5 +1,5 @@
 import express from 'express';
-import { requireAdmin } from './auth.js';
+import { can, requireAdmin, requirePerm } from './auth.js';
 import { runBackup } from './backup.js';
 import { assertBranch, branchScope, writeBranch } from './branch.js';
 import { db, HttpError, nextCode } from './db.js';
@@ -25,7 +25,7 @@ function required(value, label) {
 api.get('/categories', (req, res) => {
   res.json(db.prepare('SELECT * FROM categories ORDER BY name').all());
 });
-api.post('/categories', requireAdmin, (req, res) => {
+api.post('/categories', requirePerm('products'), (req, res) => {
   const name = required(req.body.name, 'tên nhóm hàng');
   const r = db.prepare('INSERT OR IGNORE INTO categories (name) VALUES (?)').run(name);
   res.json(db.prepare('SELECT * FROM categories WHERE name = ?').get(name) ?? { id: r.lastInsertRowid, name });
@@ -43,9 +43,9 @@ const PRODUCT_SELECT = `
   LEFT JOIN batches b ON b.product_id = p.id
 `;
 
-/** Nhân viên không được xem giá vốn */
+/** Chỉ người có quyền "Xem giá vốn" mới thấy giá vốn */
 function hideCost(req, products) {
-  if (req.user?.role === 'admin') return products;
+  if (can(req.user, 'cost')) return products;
   for (const p of products) {
     delete p.cost_price;
     for (const b of p.batches || []) delete b.cost_price;
@@ -140,7 +140,7 @@ function productFields(b) {
   };
 }
 
-api.post('/products', requireAdmin, (req, res) => {
+api.post('/products', requirePerm('products'), (req, res) => {
   const branchId = writeBranch(req, req.body.branch_id);
   const f = productFields(req.body);
   const code = String(req.body.code || '').trim() || nextCode('products', 'SP');
@@ -160,10 +160,12 @@ api.post('/products', requireAdmin, (req, res) => {
   res.json({ id });
 });
 
-api.put('/products/:id', requireAdmin, (req, res) => {
+api.put('/products/:id', requirePerm('products'), (req, res) => {
   const id = Number(req.params.id);
   loadProduct(req, id);
   const f = productFields(req.body);
+  // Không được xem giá vốn thì cũng không được đổi giá vốn
+  if (!can(req.user, 'cost')) f.cost_price = db.prepare('SELECT cost_price FROM products WHERE id = ?').get(id).cost_price;
   db.transaction(() => {
     db.prepare(
       `UPDATE products SET barcode=@barcode, name=@name, active_ingredient=@active_ingredient, manufacturer=@manufacturer,
@@ -228,7 +230,7 @@ api.delete('/customers/:id', requireAdmin, (req, res) => {
 });
 
 // ---------- Nhà cung cấp (dùng chung, chỉ chủ cửa hàng) ----------
-api.get('/suppliers', requireAdmin, (req, res) => {
+api.get('/suppliers', requirePerm('purchases'), (req, res) => {
   const rows = db
     .prepare(
       `SELECT s.*, COALESCE(SUM(p.total), 0) AS total_purchased, COALESCE(SUM(p.total - p.paid), 0) AS debt
@@ -239,7 +241,7 @@ api.get('/suppliers', requireAdmin, (req, res) => {
     .all({ q: req.query.q ? like(req.query.q) : null, branch: branchScope(req) });
   res.json(rows);
 });
-api.post('/suppliers', requireAdmin, (req, res) => {
+api.post('/suppliers', requirePerm('purchases'), (req, res) => {
   const b = req.body;
   const code = String(b.code || '').trim() || nextCode('suppliers', 'NCC', 4);
   const r = db
@@ -247,7 +249,7 @@ api.post('/suppliers', requireAdmin, (req, res) => {
     .run(code, required(b.name, 'tên nhà cung cấp'), b.phone || null, b.address || null, b.tax_code || null);
   res.json(db.prepare('SELECT * FROM suppliers WHERE id = ?').get(r.lastInsertRowid));
 });
-api.put('/suppliers/:id', requireAdmin, (req, res) => {
+api.put('/suppliers/:id', requirePerm('purchases'), (req, res) => {
   const b = req.body;
   db.prepare('UPDATE suppliers SET name = ?, phone = ?, address = ?, tax_code = ? WHERE id = ?')
     .run(required(b.name, 'tên nhà cung cấp'), b.phone || null, b.address || null, b.tax_code || null, Number(req.params.id));
@@ -294,7 +296,7 @@ api.post('/invoices', (req, res) => {
   const branchId = writeBranch(req, req.body.branch_id);
   res.json(createInvoice({ ...req.body, branch_id: branchId, user_id: req.user.id }));
 });
-api.post('/invoices/:id/cancel', requireAdmin, (req, res) => {
+api.post('/invoices/:id/cancel', requirePerm('cancel_invoice'), (req, res) => {
   const inv = getInvoice(Number(req.params.id));
   assertBranch(req, inv.branch_id, 'Không tìm thấy hóa đơn');
   res.json(cancelInvoice(inv.id));
@@ -310,7 +312,7 @@ api.delete('/invoices/:id', requireAdmin, (req, res) => {
 });
 
 // ---------- Nhập hàng (theo chi nhánh, chỉ chủ cửa hàng) ----------
-api.get('/purchases', requireAdmin, (req, res) => {
+api.get('/purchases', requirePerm('purchases'), (req, res) => {
   const { from, to, q } = req.query;
   const rows = db
     .prepare(
@@ -326,28 +328,28 @@ api.get('/purchases', requireAdmin, (req, res) => {
     .all({ branch: branchScope(req), from: from || null, to: to || null, q: q ? like(q) : null, status: req.query.status || null });
   res.json(rows);
 });
-api.get('/purchases/:id', requireAdmin, (req, res) => {
+api.get('/purchases/:id', requirePerm('purchases'), (req, res) => {
   const p = getPurchase(Number(req.params.id));
   assertBranch(req, p.branch_id, 'Không tìm thấy phiếu nhập');
   res.json(p);
 });
-api.put('/purchases/:id', requireAdmin, (req, res) => {
+api.put('/purchases/:id', requirePerm('purchases'), (req, res) => {
   const p = getPurchase(Number(req.params.id));
   assertBranch(req, p.branch_id, 'Không tìm thấy phiếu nhập');
   res.json(updatePurchase(p.id, req.body, req.user.id));
 });
-api.post('/purchases/:id/cancel', requireAdmin, (req, res) => {
+api.post('/purchases/:id/cancel', requirePerm('purchases'), (req, res) => {
   const p = getPurchase(Number(req.params.id));
   assertBranch(req, p.branch_id, 'Không tìm thấy phiếu nhập');
   res.json(cancelPurchase(p.id, req.user.id, req.body.reason));
 });
-api.post('/purchases', requireAdmin, (req, res) => {
+api.post('/purchases', requirePerm('purchases'), (req, res) => {
   const branchId = writeBranch(req, req.body.branch_id);
   res.json(createPurchase({ ...req.body, branch_id: branchId, user_id: req.user.id }));
 });
 
 // ---------- Tổng quan ----------
-api.get('/dashboard', requireAdmin, (req, res) => {
+api.get('/dashboard', requirePerm('reports'), (req, res) => {
   const t = today();
   const branch = branchScope(req);
   const sumDay = db.prepare(
@@ -428,7 +430,7 @@ api.get('/dashboard', requireAdmin, (req, res) => {
 });
 
 // ---------- Báo cáo ----------
-api.get('/reports/sales', requireAdmin, (req, res) => {
+api.get('/reports/sales', requirePerm('reports'), (req, res) => {
   const to = req.query.to || today();
   const from = req.query.from || db.prepare("SELECT date(?, '-29 day') AS d").get(to).d;
   const p = { from, to, branch: branchScope(req) };

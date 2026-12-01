@@ -14,14 +14,16 @@ Dành cho người mới bắt đầu. Đọc khoảng 10 phút.
   Mật khẩu cần ít nhất 8 ký tự, có chữ và số, có chữ in hoa hoặc ký tự đặc biệt (A, @, #, !...).
 - Trên điện thoại, menu nằm trong nút **☰** ở góc trái.
 
-### Hai loại tài khoản
+### Ba loại tài khoản
 
-| | Chủ cửa hàng | Nhân viên |
-|---|---|---|
-| Bán hàng, xem hàng hóa, hóa đơn, khách hàng | ✅ | ✅ (chỉ nhà thuốc của mình) |
-| Xem tổng quan, báo cáo, lợi nhuận, giá vốn | ✅ | ❌ |
-| Thêm/sửa thuốc, nhập hàng, hủy hóa đơn | ✅ | ❌ |
-| Quản lý nhân viên, chi nhánh, sao lưu | ✅ | ❌ |
+| | Chủ cửa hàng | Quản lý chi nhánh | Nhân viên |
+|---|---|---|---|
+| Bán hàng, xem hàng hóa, hóa đơn, khách hàng | ✅ mọi nhà thuốc | ✅ nhà thuốc của mình | ✅ nhà thuốc của mình |
+| Sửa hàng hóa, xem giá vốn, nhập hàng, hủy hóa đơn, xem báo cáo | ✅ | ✅ mặc định có (chủ bỏ bớt được) | ❌ mặc định không (chủ cấp thêm được) |
+| Quản lý tài khoản nhân viên | ✅ tất cả | ✅ chỉ nhân viên nhà thuốc mình | ❌ |
+| Xóa dữ liệu, chi nhánh, sao lưu, thiết lập | ✅ | ❌ | ❌ |
+
+**Cấp quyền cho từng người:** vào **Nhân viên → Sửa**, đánh dấu các quyền ở mục **Quyền**. Có 5 quyền: *Thêm, sửa hàng hóa và nhóm hàng* · *Xem giá vốn* · *Nhập hàng, nhà cung cấp* · *Hủy hóa đơn* · *Xem Tổng quan, Báo cáo*. Quyền có hiệu lực ngay, không cần đăng nhập lại.
 
 ---
 
@@ -69,7 +71,7 @@ Dùng trên **Chrome, Edge hoặc Safari** và cần Internet. Hầu hết câu 
 | **Khách hàng** | Danh sách khách, lịch sử mua hàng, tổng tiền đã mua |
 | **Nhà cung cấp** *(chủ)* | Danh sách nhà cung cấp, tổng tiền mua, **công nợ** |
 | **Báo cáo** *(chủ)* | Doanh thu, giá vốn, lợi nhuận theo ngày / theo thuốc / theo chi nhánh |
-| **Nhân viên** *(chủ)* | Tạo tài khoản, gán chi nhánh, khóa hoặc mở khóa, đặt lại mật khẩu |
+| **Nhân viên** *(chủ, quản lý chi nhánh)* | Tạo tài khoản, gán chi nhánh, khóa hoặc mở khóa, đặt lại mật khẩu |
 | **Thiết lập** *(chủ)* | Quản lý chi nhánh, sao lưu dữ liệu |
 
 ---
@@ -164,7 +166,8 @@ Vào **Hóa đơn**, mở hóa đơn và bấm **Hủy hóa đơn**. Hàng đư�
 
 ### Nhân viên
 - Thêm, sửa nhà thuốc: xem **Mục 4. Thiết lập chi nhánh**.
-- **Nhân viên → + Thêm tài khoản**: chọn vai trò và **chi nhánh làm việc**. Có thể bấm **🎲 Tạo mật khẩu ngẫu nhiên**.
+- **Nhân viên → + Thêm tài khoản**: chọn vai trò (**Nhân viên** / **Quản lý chi nhánh** / **Chủ cửa hàng**), **chi nhánh làm việc** và đánh dấu **Quyền**. Có thể bấm **🎲 Tạo mật khẩu ngẫu nhiên**.
+- **Quản lý chi nhánh** cũng vào được mục **Nhân viên**: chỉ thấy và quản lý nhân viên thường của nhà thuốc mình, và chỉ cấp được những quyền chính mình đang có.
 - Khi nhân viên nghỉ việc: mở tài khoản đó, bấm **Sửa**, rồi bỏ chọn **Cho phép đăng nhập**.
 
 ### Xóa dữ liệu
@@ -192,7 +195,7 @@ Có thể toàn bộ số còn lại thuộc **lô đã hết hạn**. Vào **H�
 Báo chủ cửa hàng **hủy hóa đơn**, rồi bán lại cho đúng.
 
 **Nhân viên không thấy menu Tổng quan, Báo cáo, Nhập hàng?**
-Đúng như thiết kế: các mục này chỉ dành cho chủ cửa hàng.
+Tài khoản đó chưa được cấp quyền. Chủ cửa hàng (hoặc quản lý chi nhánh) vào **Nhân viên → Sửa** và đánh dấu quyền cần thiết.
 
 **Báo "Tài khoản đang tạm khóa"?**
 Do nhập sai mật khẩu nhiều lần. Chờ 15 phút, hoặc nhờ chủ cửa hàng mở khóa ở mục **Nhân viên**.

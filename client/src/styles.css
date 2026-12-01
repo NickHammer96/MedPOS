@@ -464,3 +464,12 @@ table.table { width: 100%; border-collapse: collapse; }
 .voice-sale-pick { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; }
 .voice-sale-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 @keyframes voice-blink { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+
+/* ---------- Phân quyền ---------- */
+.perm-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.perm-item { display: flex; align-items: center; gap: 8px; padding: 9px 10px; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; background: #fff; }
+.perm-item.on { border-color: var(--brand); background: var(--brand-soft); color: var(--brand-dark); font-weight: 600; }
+.perm-item input { width: 16px; height: 16px; accent-color: var(--brand); }
+@media (max-width: 768px) { .perm-grid { grid-template-columns: 1fr; } }
+.perm-tags { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+@media (max-width: 768px) { .perm-tags { justify-content: flex-end; } }

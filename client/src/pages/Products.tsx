@@ -13,9 +13,10 @@ const FILTERS: [string, string][] = [
 ];
 
 export default function Products() {
-  const { isAdmin, branchId, branchName } = useAuth();
+  const { isAdmin, can, branchId, branchName } = useAuth();
   const showBranch = isAdmin && !branchId;
-  const cols = 7 + (isAdmin ? 1 : 0) + (showBranch ? 1 : 0);
+  const seeCost = can('cost');
+  const cols = 7 + (seeCost ? 1 : 0) + (showBranch ? 1 : 0);
   const [params, setParams] = useSearchParams();
   const filter = params.get('filter') || '';
   const [q, setQ] = useState('');
@@ -32,7 +33,7 @@ export default function Products() {
     <>
       <div className="page-head">
         <h1>Hàng hóa <span className="muted" style={{ fontSize: 15, fontWeight: 500 }}>· {branchName}</span></h1>
-        {isAdmin && <button className="btn primary" onClick={() => setEditing('new')}>+ Thêm hàng hóa</button>}
+        {can('products') && <button className="btn primary" onClick={() => setEditing('new')}>+ Thêm hàng hóa</button>}
       </div>
 
       <div className="card">
@@ -48,7 +49,7 @@ export default function Products() {
             ))}
           </div>
           <span className="muted" style={{ marginLeft: 'auto' }}>
-            {products?.length ?? 0} mặt hàng{isAdmin && <> · Giá trị tồn: <b>{money(totalValue)}</b></>}
+            {products?.length ?? 0} mặt hàng{seeCost && <> · Giá trị tồn: <b>{money(totalValue)}</b></>}
           </span>
         </div>
 
@@ -62,7 +63,7 @@ export default function Products() {
                 <th>Nhóm</th>
                 <th>ĐVT</th>
                 <th className="r">Giá bán</th>
-                {isAdmin && <th className="r">Giá vốn</th>}
+                {seeCost && <th className="r">Giá vốn</th>}
                 <th className="r">Tồn kho</th>
                 <th>Hạn gần nhất</th>
               </tr>
@@ -84,7 +85,7 @@ export default function Products() {
                     <td className="mobile-hide">{p.category_name || '—'}</td>
                     <td className="mobile-hide">{p.base_unit}</td>
                     <td className="r">{money(p.sale_price)} <span className="small muted">/{p.base_unit}</span></td>
-                    {isAdmin && <td className="r muted mobile-hide">{money(p.cost_price)}</td>}
+                    {seeCost && <td className="r muted mobile-hide">{money(p.cost_price)}</td>}
                     <td className="r">
                       <span className={p.stock <= p.min_stock ? 'badge ' + (p.stock === 0 ? 'red' : 'yellow') : 'bold'}>{qty(p.stock)}</span>
                       {p.expired_stock > 0 && <div className="small down">+{qty(p.expired_stock)} hết hạn</div>}
@@ -119,7 +120,7 @@ export default function Products() {
 }
 
 function ProductDetail({ id, onEdit, onDeleted }: { id: number; onEdit: (p: Product) => void; onDeleted: () => void }) {
-  const { isAdmin } = useAuth();
+  const { isAdmin, can } = useAuth();
   const { data: p } = useFetch<Product>(`/products/${id}`);
   if (!p) return <div className="muted">Đang tải...</div>;
 
@@ -146,7 +147,7 @@ function ProductDetail({ id, onEdit, onDeleted }: { id: number; onEdit: (p: Prod
       </div>
       <div className="bold" style={{ marginBottom: 6 }}>Tồn kho theo lô</div>
       <table className="table" style={{ background: '#fff', marginBottom: 12 }}>
-        <thead><tr><th>Số lô</th><th>Hạn sử dụng</th><th>Ngày nhập</th>{isAdmin && <th className="r">Giá vốn</th>}<th className="r">Tồn</th></tr></thead>
+        <thead><tr><th>Số lô</th><th>Hạn sử dụng</th><th>Ngày nhập</th>{can('cost') && <th className="r">Giá vốn</th>}<th className="r">Tồn</th></tr></thead>
         <tbody>
           {p.batches?.length === 0 && <tr><td colSpan={5} className="empty">Chưa có tồn kho</td></tr>}
           {p.batches?.map((b) => (
@@ -154,15 +155,15 @@ function ProductDetail({ id, onEdit, onDeleted }: { id: number; onEdit: (p: Prod
               <td>{b.lot_no}</td>
               <td><ExpiryBadge date={b.expiry_date} /></td>
               <td>{fmtDate(b.received_at)}</td>
-              {isAdmin && <td className="r">{money(b.cost_price)}</td>}
+              {can('cost') && <td className="r">{money(b.cost_price)}</td>}
               <td className="r bold">{qty(b.quantity)} {p.base_unit}</td>
             </tr>
           ))}
         </tbody>
       </table>
-      {isAdmin && <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-        <button className="btn danger" onClick={remove}>Ngừng kinh doanh</button>
-        <button className="btn primary" onClick={() => onEdit(p)}>✎ Cập nhật</button>
+      {(isAdmin || can('products')) && <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+        {isAdmin && <button className="btn danger" onClick={remove}>Ngừng kinh doanh</button>}
+        {can('products') && <button className="btn primary" onClick={() => onEdit(p)}>✎ Cập nhật</button>}
       </div>}
     </>
   );
@@ -197,6 +198,7 @@ function ProductForm(props: {
   const [saving, setSaving] = useState(false);
   const set = (k: keyof typeof f, v: string | number | boolean) => setF((s) => ({ ...s, [k]: v }));
 
+  const seeCost = useAuth().can('cost');
   const addCategory = async () => {
     const name = prompt('Tên nhóm hàng mới');
     if (!name) return;
@@ -293,10 +295,12 @@ function ProductForm(props: {
           <label>Giá bán (₫) / {f.base_unit || 'đơn vị'}</label>
           <input className="input num" type="number" min={0} value={f.sale_price} onChange={(e) => set('sale_price', Number(e.target.value))} />
         </div>
-        <div className="field">
-          <label>Giá vốn (₫) / {f.base_unit || 'đơn vị'}</label>
-          <input className="input num" type="number" min={0} value={f.cost_price} onChange={(e) => set('cost_price', Number(e.target.value))} />
-        </div>
+        {seeCost && (
+          <div className="field">
+            <label>Giá vốn (₫) / {f.base_unit || 'đơn vị'}</label>
+            <input className="input num" type="number" min={0} value={f.cost_price} onChange={(e) => set('cost_price', Number(e.target.value))} />
+          </div>
+        )}
         <label className="check full">
           <input type="checkbox" checked={f.requires_prescription} onChange={(e) => set('requires_prescription', e.target.checked)} />
           Thuốc kê đơn (cần đơn của bác sĩ)
