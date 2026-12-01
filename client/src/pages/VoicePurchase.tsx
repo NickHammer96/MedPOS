@@ -472,7 +472,7 @@ export default function VoicePurchase() {
           <div className="card">
             <h2>
               Kiểm tra trước khi nhập kho
-              <button className="btn sm" onClick={addRow}>+ Thêm dòng</button>
+              <button className="btn sm add" onClick={addRow}>+ Thêm dòng</button>
             </h2>
             <p className="small muted" style={{ marginTop: -4 }}>
               Kho <b>chưa thay đổi</b>. Hãy kiểm tra từng dòng, sửa nếu cần, rồi bấm <b>Xác nhận nhập kho</b>.

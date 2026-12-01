@@ -260,7 +260,7 @@ export default function POS() {
           <div className="card">
             <h2>
               Khách hàng
-              <button className="btn sm" onClick={() => setNewCustomer(true)}>+ Thêm mới</button>
+              <button className="btn sm add" onClick={() => setNewCustomer(true)}>+ Thêm mới</button>
             </h2>
             {customer ? (
               <div className="list-item" style={{ background: 'var(--brand-soft)', padding: 10, borderRadius: 8 }}>

@@ -274,7 +274,7 @@ function ProductForm(props: {
               <option value="">— Chọn nhóm —</option>
               {props.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
-            <button className="btn" type="button" onClick={addCategory}>+</button>
+            <button className="btn add-icon" type="button" title="Thêm nhóm hàng mới" aria-label="Thêm nhóm hàng mới" onClick={addCategory}>+</button>
           </div>
         </div>
         <div className="field">
@@ -319,7 +319,7 @@ function ProductForm(props: {
           </tbody>
         </table>
         <button
-          className="btn sm"
+          className="btn sm add"
           style={{ marginTop: 8 }}
           onClick={() => setUnits([...units, { unit_name: '', factor: 10, sale_price: f.sale_price * 10 }])}
         >

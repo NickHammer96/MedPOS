@@ -138,7 +138,7 @@ export default function Dashboard() {
         <div className="card">
           <h2>
             Lô sắp hết hạn / đã hết hạn (≤ {data.expiryWarnDays} ngày)
-            <Link to="/products?filter=expiring" className="small" style={{ color: 'var(--accent)' }}>Xem tất cả</Link>
+            <Link to="/products?filter=expiring" className="card-link">Xem tất cả</Link>
           </h2>
           <div className="table-wrap">
             <table className="table">
@@ -164,7 +164,7 @@ export default function Dashboard() {
         <div className="card">
           <h2>
             Sắp hết hàng
-            <Link to="/purchases/new" className="small" style={{ color: 'var(--accent)' }}>+ Nhập hàng</Link>
+            <Link to="/purchases/new" className="card-link">+ Nhập hàng</Link>
           </h2>
           <div className="table-wrap">
             <table className="table">
@@ -187,7 +187,7 @@ export default function Dashboard() {
       <div className="card">
         <h2>
           Hoạt động gần đây
-          <Link to="/invoices" className="small" style={{ color: 'var(--accent)' }}>Xem hóa đơn</Link>
+          <Link to="/invoices" className="card-link">Xem hóa đơn</Link>
         </h2>
         <div className="list">
           {data.recent.map((r) => (
