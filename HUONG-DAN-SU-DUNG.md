@@ -62,12 +62,70 @@ Bấm nút **🛒 Bán hàng** trên thanh menu.
 
 ---
 
-## 4. Dành cho chủ cửa hàng
+## 4. Thiết lập chi nhánh (nhiều nhà thuốc)
 
-### Chọn chi nhánh
-Ô **🏪 chi nhánh** trên thanh menu dùng để xem **từng nhà thuốc** hoặc **Tất cả chi nhánh**.
-- Khi chọn **Tất cả**: trang Tổng quan có bảng **so sánh các chi nhánh**, và các danh sách có thêm cột "Chi nhánh".
-- **Bán hàng và nhập hàng** luôn phải chọn một nhà thuốc cụ thể.
+MedPOS dùng chung cho nhiều nhà thuốc của cùng một chủ. Mỗi nhà thuốc là một **chi nhánh**.
+
+### Dữ liệu nào riêng, dữ liệu nào chung
+
+| Riêng từng chi nhánh | Dùng chung cho mọi chi nhánh |
+|---|---|
+| Danh mục thuốc, giá bán | Khách hàng (lịch sử mua ở mọi nhà thuốc) |
+| Tồn kho theo lô và hạn dùng | Nhà cung cấp và công nợ |
+| Hóa đơn bán hàng | Nhóm hàng (Kháng sinh, Vitamin...) |
+| Phiếu nhập hàng | Tài khoản chủ cửa hàng |
+| Nhân viên làm việc tại đó | |
+
+### Thiết lập lần đầu (làm một lần)
+
+**Bước 1. Đặt tên các nhà thuốc**
+1. Vào **Thiết lập → Chi nhánh (nhà thuốc)**.
+2. Hệ thống có sẵn **"Chi nhánh 1"**. Bấm **Sửa** và điền:
+   - **Tên chi nhánh:** tên thật, ví dụ *Nhà thuốc Minh Châu 1*.
+   - **Địa chỉ** và **Điện thoại**. Hai thông tin này **in trên hóa đơn** của nhà thuốc đó.
+3. Bấm **+ Thêm chi nhánh** để thêm nhà thuốc thứ 2, thứ 3... với thông tin tương tự.
+
+**Bước 2. Tạo tài khoản nhân viên cho từng nhà thuốc**
+1. Vào **Nhân viên → + Thêm tài khoản**.
+2. Điền họ tên, tên đăng nhập, vai trò **Nhân viên**.
+3. Ở ô **Chi nhánh làm việc**, chọn nhà thuốc nhân viên đó làm. Ô này **bắt buộc**.
+4. Đặt mật khẩu, hoặc bấm **🎲 Tạo mật khẩu ngẫu nhiên**, rồi ghi lại để đưa cho nhân viên.
+
+Mỗi nhân viên chỉ thuộc **một** nhà thuốc. Nếu một người làm ở 2 nơi, hãy tạo 2 tài khoản.
+
+**Bước 3. Nhập danh mục thuốc và tồn kho cho từng nhà thuốc**
+1. Ở ô **🏪 chọn chi nhánh** trên thanh menu, chọn nhà thuốc cần thiết lập.
+2. Vào **Hàng hóa → + Thêm hàng hóa** để thêm thuốc. Thuốc sẽ thuộc nhà thuốc đang chọn.
+3. Vào **Nhập hàng → + Nhập hàng** để nhập tồn kho ban đầu (số lô, hạn dùng, số lượng).
+4. Lặp lại cho các nhà thuốc còn lại.
+
+Mỗi nhà thuốc có **danh mục thuốc riêng**. Nếu 2 nhà thuốc cùng bán Paracetamol thì mỗi nơi phải thêm thuốc này một lần, giá bán có thể khác nhau.
+
+### Làm việc hằng ngày
+
+**Chủ cửa hàng:** dùng ô **🏪 chi nhánh** trên thanh menu.
+- Chọn **một nhà thuốc** để xem và thao tác riêng nhà thuốc đó.
+- Chọn **Tất cả chi nhánh** để xem tổng:
+  - Trang **Tổng quan** có bảng **So sánh chi nhánh** (doanh thu hôm nay, doanh thu và lợi nhuận 30 ngày). Bấm **Xem chi tiết** để chuyển sang nhà thuốc đó.
+  - Trang **Báo cáo** có tab **Theo chi nhánh** (doanh thu, lợi nhuận, tỷ trọng).
+  - Danh sách hàng hóa, hóa đơn, phiếu nhập có thêm cột **Chi nhánh**.
+- **Bán hàng và nhập hàng** luôn phải chọn một nhà thuốc cụ thể. Nếu đang ở "Tất cả", phần mềm sẽ hỏi nhà thuốc trước khi cho làm tiếp.
+
+**Nhân viên:** không cần chọn gì. Thanh menu luôn hiện tên nhà thuốc của mình (🏪), và nhân viên chỉ thấy, chỉ bán được thuốc của nhà thuốc đó.
+
+### Các tình huống thường gặp
+
+| Tình huống | Cách làm |
+|---|---|
+| Mở thêm nhà thuốc mới | Thiết lập → **+ Thêm chi nhánh**, rồi làm Bước 2 và Bước 3 |
+| Chuyển nhân viên sang nhà thuốc khác | Nhân viên → **Sửa** → đổi **Chi nhánh làm việc**. Nhân viên sẽ bị đăng xuất và phải đăng nhập lại |
+| Một nhà thuốc đóng cửa | Thiết lập → Chi nhánh → **Sửa** → bỏ chọn **Đang hoạt động**. Dữ liệu cũ vẫn được giữ, xem lại được trong Báo cáo |
+| Đổi địa chỉ hoặc số điện thoại in trên hóa đơn | Thiết lập → Chi nhánh → **Sửa** |
+| Chuyển hàng từ nhà thuốc này sang nhà thuốc khác | **Chưa hỗ trợ**, vì mỗi nhà thuốc có danh mục riêng. Tạm thời: hủy hoặc điều chỉnh phiếu nhập ở nơi chuyển đi, rồi nhập hàng ở nơi nhận |
+
+---
+
+## 5. Dành cho chủ cửa hàng
 
 ### Thêm thuốc mới
 Vào **Hàng hóa** và bấm **+ Thêm hàng hóa**, rồi điền:
@@ -92,8 +150,8 @@ Vào **Nhập hàng** và bấm **+ Nhập hàng**.
 ### Hủy hóa đơn bán
 Vào **Hóa đơn**, mở hóa đơn và bấm **Hủy hóa đơn**. Hàng được trả lại kho, đúng vào các lô đã xuất.
 
-### Nhân viên và chi nhánh
-- **Thiết lập → Chi nhánh**: thêm hoặc sửa nhà thuốc. Tên, địa chỉ, điện thoại sẽ in trên hóa đơn.
+### Nhân viên
+- Thêm, sửa nhà thuốc: xem **Mục 4. Thiết lập chi nhánh**.
 - **Nhân viên → + Thêm tài khoản**: chọn vai trò và **chi nhánh làm việc**. Có thể bấm **🎲 Tạo mật khẩu ngẫu nhiên**.
 - Khi nhân viên nghỉ việc: mở tài khoản đó, bấm **Sửa**, rồi bỏ chọn **Cho phép đăng nhập**.
 
@@ -103,7 +161,7 @@ Vào **Hóa đơn**, mở hóa đơn và bấm **Hủy hóa đơn**. Hàng đư�
 
 ---
 
-## 5. Câu hỏi thường gặp
+## 6. Câu hỏi thường gặp
 
 **Không tìm thấy thuốc khi bán?**
 Thuốc chưa được thêm, đã hết hàng, hoặc chỉ còn lô hết hạn. Bạn kiểm tra ở **Hàng hóa**.
