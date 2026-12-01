@@ -291,7 +291,8 @@ table.table { width: 100%; border-collapse: collapse; }
   }
   .layout-topbar .nav.open { display: flex; }
   .layout-topbar .nav a { padding: 13px 14px; font-size: 16px; }
-  .menu-backdrop { display: block; position: fixed; inset: 54px 0 0 0; background: rgba(0,0,0,.35); z-index: 25; }
+  /* Nền mờ phải nằm DƯỚI thanh menu (thanh menu có z-index 20), nếu không sẽ che mất các mục menu */
+  .menu-backdrop { display: block; position: fixed; inset: 54px 0 0 0; background: rgba(0,0,0,.35); z-index: 15; }
   .hide-mobile { display: none; }
   .pos-btn { padding: 8px 10px; }
   .branch-select { max-width: 118px; padding: 6px 4px; font-size: 13px; }
