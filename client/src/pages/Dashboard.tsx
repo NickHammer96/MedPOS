@@ -42,7 +42,7 @@ export default function Dashboard() {
 
       <div className="grid grid-4" style={{ marginBottom: 16 }}>
         <div className="card kpi">
-          <div className="kpi-icon" style={{ background: '#ecfdf5' }}>💰</div>
+          <div className="kpi-icon" style={{ background: '#e7f0ff' }}>💰</div>
           <div>
             <div className="kpi-label">Doanh thu hôm nay</div>
             <div className="kpi-value">{money(today.revenue)}</div>
@@ -106,7 +106,7 @@ export default function Dashboard() {
             Doanh thu 7 ngày gần nhất
             <span className="legend">
               <span><i style={{ background: 'var(--brand)' }} />Doanh thu</span>
-              <span><i style={{ background: '#93c5fd' }} />Lợi nhuận</span>
+              <span><i style={{ background: '#38bdf8' }} />Lợi nhuận</span>
             </span>
           </h2>
           <BarChart
