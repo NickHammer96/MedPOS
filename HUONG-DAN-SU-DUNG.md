@@ -206,8 +206,8 @@ Máy quầy đang tắt, mất mạng, hoặc MedPOS chưa chạy. Kiểm tra l�
    - **🎯 Chính xác**: AI nghe sau khi bạn nói xong – chậm hơn vài giây nhưng nhận tên thuốc tốt hơn.
 3. Bấm nút **🎤**, cho phép trình duyệt dùng micro, rồi đọc. Ví dụ:
    “Nhập 5 hộp Paracetamol 500 giá 90 nghìn một hộp, số lô L2401, hạn tháng 12 năm 2027. Thêm 20 vỉ Amoxicillin giá 14 nghìn, lô A55. Nhà cung cấp Dược Hậu Giang.”
-   Nói xong bấm **■**. Mỗi lần nói tối đa 2 phút. Có thể bấm 🎤 nói tiếp, nội dung được nối thêm.
-4. Nội dung nghe được hiện trong ô chữ. Nếu sai, **sửa trực tiếp** rồi bấm **✨ Phân tích**. Cũng có thể **gõ hoặc dán** nội dung thay vì nói.
+   Nói xong **ngừng khoảng 2 giây** là phần mềm tự dừng và **tự phân tích ngay** (hoặc bấm **■**). Mỗi lần nói tối đa 2 phút. Có thể bấm 🎤 nói tiếp, nội dung được nối thêm.
+4. Nội dung nghe được hiện trong ô chữ. Nếu sai, **sửa trực tiếp** rồi nhấn **Enter** để phân tích lại. Cũng có thể **gõ hoặc dán** nội dung thay vì nói.
 5. Bảng **Kiểm tra trước khi nhập kho** hiện từng dòng:
    - 🟢 **Khớp mã / Khớp tên**: đã tìm đúng hàng có sẵn.
    - 🟡 **Gợi ý – kiểm tra lại**: tên chưa chắc chắn. Chọn đúng hàng trong danh sách gợi ý, hoặc bấm **🔍 Tìm hàng khác**.
