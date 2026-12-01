@@ -87,9 +87,11 @@ export function code128Modules(text: string): string {
  */
 export function barcodeSvg(text: string, maxWidthMm: number, heightMm: number): string {
   const mods = code128Modules(text);
-  const quiet = 10; // vùng trắng 2 bên (mô-đun)
-  const total = mods.length + quiet * 2;
   const dot = 0.125;
+  // Vùng trắng 2 bên: chuẩn 10 mô-đun; tem nhỏ thì bớt còn 6 để vạch đủ dày (≥ 2 điểm in), máy quét đọc dễ hơn
+  let quiet = 10;
+  if (Math.floor(maxWidthMm / (mods.length + 20) / dot) < 2 && Math.floor(maxWidthMm / (mods.length + 12) / dot) >= 2) quiet = 6;
+  const total = mods.length + quiet * 2;
   const module = Math.max(dot, Math.floor(maxWidthMm / total / dot) * dot);
   const w = total * module;
   let rects = '';

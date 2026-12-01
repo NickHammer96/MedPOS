@@ -188,13 +188,14 @@ Ghi chú: chỉ tính hóa đơn **hoàn thành** (hóa đơn đã hủy không 
 
 ### In tem giá, mã vạch (máy in tem, VD: Xprinter XP-365B)
 1. Vào **Hàng hóa → 🏷 In tem** (hoặc mở một mặt hàng → **🏷 In tem**).
-2. Chọn **Khổ tem** đúng với cuộn tem (VD: 40 × 30 mm) và **Số tem trên 1 hàng** (cuộn 1 tem, 2 tem hay 3 tem ngang).
+2. Chọn **Khổ cuộn tem** đúng với vỏ cuộn. Cuộn **74 × 22 mm** thường là **2 tem 35 × 22** nằm ngang → chọn *Cuộn 74 × 22 mm · 2 tem 35 × 22*. Khổ lạ thì chọn *Khổ khác* và nhập số đo.
 3. Đánh dấu các mặt hàng cần in, chọn **số tem** cho mỗi mặt hàng. Hàng có nhiều đơn vị (Viên, Vỉ, Hộp) thì chọn đơn vị để in đúng giá (VD: tem dán hộp → chọn Hộp).
-4. Bấm **🖨 In … tem**, chọn máy in tem. Lần đầu: *Lề: Không có*, *Tỷ lệ: 100%*.
+4. Lần đầu bấm **In thử 1 hàng** để kiểm tra. Trong hộp in: chọn máy in tem, *Khổ giấy* đúng cỡ cuộn (VD 74 × 22), *Lề: Không có*, *Tỷ lệ: 100%*.
+5. In bị lệch thì dùng **Chỉnh: Ngang / Dọc** (mỗi lần 0,5 mm) rồi in thử lại. Máy nhớ số chỉnh cho lần sau. Đúng rồi thì bấm **🖨 In … tem**.
 
 Mã vạch trên tem là **mã vạch của hàng** (nếu đã nhập) hoặc **mã hàng** (SP000001). Ở trang **Bán hàng**, quét tem bằng máy quét là thêm đúng món vào giỏ; quét 2 lần là số lượng 2.
 
-Cài máy in tem lần đầu: trong driver đặt khổ giấy đúng cỡ tem; lắp cuộn tem xong nhấn giữ nút **Feed** vài giây để máy tự đo khoảng cách giữa các tem (không làm thì tem dễ in lệch).
+Cài máy in tem lần đầu: trong driver (Printers & scanners → XP-365B → Printing preferences) tạo khổ giấy đúng cỡ cuộn, VD rộng 74 mm × cao 22 mm, khe giữa 2 hàng tem khoảng 2 mm; lắp cuộn tem xong nhấn giữ nút **Feed** vài giây để máy tự đo khoảng cách giữa các tem (không làm thì tem dễ in lệch).
 
 ### Sao lưu
 - Phần mềm **tự sao lưu mỗi 24 giờ**. Muốn sao lưu ngay, vào **Thiết lập → Sao lưu dữ liệu** và bấm **Sao lưu ngay**.
