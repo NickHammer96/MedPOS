@@ -186,6 +186,16 @@ Vào **Hóa đơn**, mở hóa đơn và bấm **Hủy hóa đơn**. Hàng đư�
 
 Ghi chú: chỉ tính hóa đơn **hoàn thành** (hóa đơn đã hủy không tính). Người bán là tài khoản đã đăng nhập khi lập hóa đơn. Doanh thu từng mặt hàng là trước giảm giá trên hóa đơn; doanh thu tổng của nhân viên là sau giảm giá.
 
+### In tem giá, mã vạch (máy in tem, VD: Xprinter XP-365B)
+1. Vào **Hàng hóa → 🏷 In tem** (hoặc mở một mặt hàng → **🏷 In tem**).
+2. Chọn **Khổ tem** đúng với cuộn tem (VD: 40 × 30 mm) và **Số tem trên 1 hàng** (cuộn 1 tem, 2 tem hay 3 tem ngang).
+3. Đánh dấu các mặt hàng cần in, chọn **số tem** cho mỗi mặt hàng. Hàng có nhiều đơn vị (Viên, Vỉ, Hộp) thì chọn đơn vị để in đúng giá (VD: tem dán hộp → chọn Hộp).
+4. Bấm **🖨 In … tem**, chọn máy in tem. Lần đầu: *Lề: Không có*, *Tỷ lệ: 100%*.
+
+Mã vạch trên tem là **mã vạch của hàng** (nếu đã nhập) hoặc **mã hàng** (SP000001). Ở trang **Bán hàng**, quét tem bằng máy quét là thêm đúng món vào giỏ; quét 2 lần là số lượng 2.
+
+Cài máy in tem lần đầu: trong driver đặt khổ giấy đúng cỡ tem; lắp cuộn tem xong nhấn giữ nút **Feed** vài giây để máy tự đo khoảng cách giữa các tem (không làm thì tem dễ in lệch).
+
 ### Sao lưu
 - Phần mềm **tự sao lưu mỗi 24 giờ**. Muốn sao lưu ngay, vào **Thiết lập → Sao lưu dữ liệu** và bấm **Sao lưu ngay**.
 - Nên đặt thư mục sao lưu trong **Google Drive** để có bản sao trên mạng. Xem *HUONG-DAN-CAI-DAT.md*, Bước 6.

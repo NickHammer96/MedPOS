@@ -93,10 +93,13 @@ export function Autocomplete<T>(props: {
   emptyText?: string;
   /** Lọc bớt kết quả phía giao diện */
   filter?: (item: T) => boolean;
+  /** Nhấn Enter: ưu tiên mục khớp chính xác (VD: quét mã vạch) */
+  exact?: (item: T, q: string) => boolean;
 }) {
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<T[]>([]);
+  const [itemsFor, setItemsFor] = useState<string | null>(null);
   const [active, setActive] = useState(0);
   const dq = useDebounced(q, 200);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -105,7 +108,7 @@ export function Autocomplete<T>(props: {
   useEffect(() => {
     if (!open || dq.length < minChars) return;
     let alive = true;
-    api.get<T[]>(props.fetchUrl(dq)).then((r) => alive && (setItems((props.filter ? r.filter(props.filter) : r).slice(0, 30)), setActive(0)));
+    api.get<T[]>(props.fetchUrl(dq)).then((r) => alive && (setItems((props.filter ? r.filter(props.filter) : r).slice(0, 30)), setItemsFor(dq), setActive(0)));
     return () => {
       alive = false;
     };
@@ -142,7 +145,22 @@ export function Autocomplete<T>(props: {
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown') { e.preventDefault(); setActive((a) => Math.min(a + 1, items.length - 1)); }
           if (e.key === 'ArrowUp') { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
-          if (e.key === 'Enter' && items[active]) { e.preventDefault(); choose(items[active]); }
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            const text = q.trim();
+            if (itemsFor === q) {
+              const hit = (text && props.exact && items.find((it) => props.exact!(it, text))) || items[active];
+              if (hit) choose(hit);
+            } else if (text) {
+              // Kết quả đang hiện là của chữ cũ (gõ / quét quá nhanh) → tìm lại ngay rồi chọn
+              api.get<T[]>(props.fetchUrl(text)).then((r) => {
+                const list = props.filter ? r.filter(props.filter) : r;
+                const hit = (props.exact && list.find((it) => props.exact!(it, text))) || list[0];
+                if (hit) choose(hit);
+                else { setItems([]); setItemsFor(q); setOpen(true); }
+              });
+            }
+          }
           if (e.key === 'Escape') setOpen(false);
         }}
       />

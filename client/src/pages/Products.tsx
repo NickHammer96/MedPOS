@@ -2,6 +2,7 @@ import { Fragment, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api, Category, fmtDate, money, Product, ProductUnit, qs, qty } from '../api';
 import { useAuth } from '../components/auth';
+import { LabelPrintModal } from '../components/LabelPrint';
 import { ExpiryBadge, Modal, toast, useDebounced, useFetch } from '../components/ui';
 
 const FILTERS: [string, string][] = [
@@ -26,6 +27,7 @@ export default function Products() {
   const { data: categories, reload: reloadCats } = useFetch<Category[]>('/categories');
   const [expanded, setExpanded] = useState<number | null>(null);
   const [editing, setEditing] = useState<Product | 'new' | null>(null);
+  const [label, setLabel] = useState<{ initial?: Product } | null>(null);
 
   const totalValue = (products || []).reduce((s, p) => s + p.stock * p.cost_price, 0);
 
@@ -33,7 +35,10 @@ export default function Products() {
     <>
       <div className="page-head">
         <h1>Hàng hóa <span className="muted" style={{ fontSize: 15, fontWeight: 500 }}>· {branchName}</span></h1>
-        {can('products') && <button className="btn primary" onClick={() => setEditing('new')}>+ Thêm hàng hóa</button>}
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button className="btn" onClick={() => setLabel({})} title="In tem giá + mã vạch để dán lên hàng">🏷 In tem</button>
+          {can('products') && <button className="btn primary" onClick={() => setEditing('new')}>+ Thêm hàng hóa</button>}
+        </div>
       </div>
 
       <div className="card">
@@ -95,7 +100,7 @@ export default function Products() {
                   {expanded === p.id && (
                     <tr>
                       <td colSpan={cols} className="detail">
-                        <ProductDetail id={p.id} onEdit={(full) => setEditing(full)} onDeleted={() => { setExpanded(null); reload(); }} />
+                        <ProductDetail id={p.id} onEdit={(full) => setEditing(full)} onDeleted={() => { setExpanded(null); reload(); }} onLabel={(p) => setLabel({ initial: p })} />
                       </td>
                     </tr>
                   )}
@@ -106,6 +111,7 @@ export default function Products() {
         </div>
       </div>
 
+      {label && <LabelPrintModal products={products || []} initial={label.initial} onClose={() => setLabel(null)} />}
       {editing && (
         <ProductForm
           product={editing === 'new' ? null : editing}
@@ -119,7 +125,7 @@ export default function Products() {
   );
 }
 
-function ProductDetail({ id, onEdit, onDeleted }: { id: number; onEdit: (p: Product) => void; onDeleted: () => void }) {
+function ProductDetail({ id, onEdit, onDeleted, onLabel }: { id: number; onEdit: (p: Product) => void; onDeleted: () => void; onLabel: (p: Product) => void }) {
   const { isAdmin, can } = useAuth();
   const { data: p } = useFetch<Product>(`/products/${id}`);
   if (!p) return <div className="muted">Đang tải...</div>;
@@ -161,10 +167,11 @@ function ProductDetail({ id, onEdit, onDeleted }: { id: number; onEdit: (p: Prod
           ))}
         </tbody>
       </table>
-      {(isAdmin || can('products')) && <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+      <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+        <button className="btn" onClick={() => onLabel(p)}>🏷 In tem</button>
         {isAdmin && <button className="btn danger" onClick={remove}>Ngừng kinh doanh</button>}
         {can('products') && <button className="btn primary" onClick={() => onEdit(p)}>✎ Cập nhật</button>}
-      </div>}
+      </div>
     </>
   );
 }

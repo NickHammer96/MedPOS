@@ -138,6 +138,7 @@ export default function POS() {
           placeholder="Tìm thuốc theo tên, mã, hoạt chất, mã vạch (F3)"
           fetchUrl={(q) => `/products?filter=instock&q=${encodeURIComponent(q)}`}
           onSelect={addProduct}
+          exact={(p, t) => p.code.toLowerCase() === t.toLowerCase() || (!!p.barcode && p.barcode.trim() === t)}
           emptyText="Không tìm thấy hàng còn tồn kho"
           renderItem={(p) => (
             <>
