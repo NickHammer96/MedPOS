@@ -181,6 +181,8 @@ addColumn('purchases', 'user_id', 'INTEGER');
 addColumn('users', 'failed_attempts', 'INTEGER NOT NULL DEFAULT 0');
 addColumn('users', 'locked_until', 'INTEGER');
 // Phân quyền: quản lý chi nhánh (vẫn là role 'staff' + manager = 1) và danh sách quyền thêm, cách nhau dấu phẩy
+// Lời nhắn in cuối hóa đơn (chính sách đổi trả, cảm ơn...) – riêng từng chi nhánh
+addColumn('branches', 'receipt_footer', 'TEXT');
 addColumn('users', 'manager', 'INTEGER NOT NULL DEFAULT 0');
 addColumn('users', 'permissions', "TEXT NOT NULL DEFAULT ''");
 

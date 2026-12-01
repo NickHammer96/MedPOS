@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { api, Branch, fmtDate, fmtDateTime, User, Perm, PERMS, ROLE_LABEL } from '../api';
 import { useAuth } from '../components/auth';
+import { DEFAULT_FOOTER } from './POS';
 import { PasswordField } from '../components/PasswordField';
 import { isStrong } from '../passwordPolicy';
 import { Modal, toast, useFetch } from '../components/ui';
@@ -85,6 +86,7 @@ function BranchForm({ branch, onClose, onSaved }: { branch: Branch | null; onClo
     name: branch?.name || '',
     address: branch?.address || '',
     phone: branch?.phone || '',
+    receipt_footer: branch?.receipt_footer ?? DEFAULT_FOOTER,
     active: branch ? !!branch.active : true,
   });
   const [error, setError] = useState('');
@@ -109,6 +111,11 @@ function BranchForm({ branch, onClose, onSaved }: { branch: Branch | null; onClo
         <div className="field full"><label>Tên chi nhánh *</label><input className="input" autoFocus placeholder="VD: Nhà thuốc Minh Châu 2" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
         <div className="field full"><label>Địa chỉ</label><input className="input" value={f.address} onChange={(e) => setF({ ...f, address: e.target.value })} /></div>
         <div className="field"><label>Điện thoại</label><input className="input" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></div>
+        <div className="field full">
+          <label>Lời nhắn cuối hóa đơn (chính sách đổi trả, lời cảm ơn – mỗi ý một dòng)</label>
+          <textarea className="input" rows={5} value={f.receipt_footer} onChange={(e) => setF({ ...f, receipt_footer: e.target.value })} />
+          <span className="small muted">Tên, địa chỉ, điện thoại ở trên và lời nhắn này được in trên hóa đơn của chi nhánh.</span>
+        </div>
         {branch && (
           <label className="check full">
             <input type="checkbox" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} />

@@ -133,8 +133,8 @@ export const cancelInvoice = db.transaction((id) => {
 export function getInvoice(id) {
   const inv = db
     .prepare(
-      `SELECT i.*, c.name AS customer_name, c.phone AS customer_phone, u.full_name AS seller_name,
-         br.name AS branch_name, br.address AS branch_address, br.phone AS branch_phone
+      `SELECT i.*, c.name AS customer_name, c.phone AS customer_phone, c.address AS customer_address, u.full_name AS seller_name,
+         br.name AS branch_name, br.address AS branch_address, br.phone AS branch_phone, br.receipt_footer AS branch_receipt_footer
        FROM invoices i LEFT JOIN customers c ON c.id = i.customer_id
        LEFT JOIN users u ON u.id = i.user_id LEFT JOIN branches br ON br.id = i.branch_id WHERE i.id = ?`
     )

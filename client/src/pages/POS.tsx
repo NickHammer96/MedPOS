@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, Fragment } from 'react';
 import { Link } from 'react-router-dom';
 import { api, Customer, fmtDateTime, Invoice, money, PAYMENT_LABEL, Product, qty } from '../api';
 import { BranchSwitcher, useAuth, UserMenu } from '../components/auth';
@@ -381,7 +381,90 @@ export function ReceiptModal({ invoice, onClose }: { invoice: Invoice; onClose: 
   );
 }
 
+/** Lời nhắn cuối hóa đơn mặc định (sửa ở Thiết lập → Chi nhánh) */
+export const DEFAULT_FOOTER = 'Cảm ơn quý khách!';
+
+const DIGITS = ['không', 'một', 'hai', 'ba', 'bốn', 'năm', 'sáu', 'bảy', 'tám', 'chín'];
+/** Đọc 1 nhóm 3 chữ số; full = có nhóm lớn hơn đứng trước (phải đọc "không trăm", "linh") */
+function readTriple(n: number, full: boolean) {
+  const h = Math.floor(n / 100), t = Math.floor((n % 100) / 10), u = n % 10;
+  const w: string[] = [];
+  if (h || full) w.push(DIGITS[h], 'trăm');
+  if (t === 0) {
+    if (u && (h || full)) w.push('linh');
+  } else if (t === 1) w.push('mười');
+  else w.push(DIGITS[t], 'mươi');
+  if (u) w.push(u === 1 && t >= 2 ? 'mốt' : u === 5 && t >= 1 ? 'lăm' : DIGITS[u]);
+  return w.join(' ');
+}
+/** Số tiền bằng chữ: 353000 → "Ba trăm năm mươi ba nghìn đồng chẵn" */
+export function moneyWords(amount: number) {
+  let n = Math.round(Math.abs(amount));
+  if (n === 0) return 'Không đồng';
+  const units = ['', 'nghìn', 'triệu', 'tỷ', 'nghìn tỷ', 'triệu tỷ'];
+  const groups: number[] = [];
+  while (n > 0) { groups.push(n % 1000); n = Math.floor(n / 1000); }
+  const parts: string[] = [];
+  for (let i = groups.length - 1; i >= 0; i--) {
+    if (!groups[i]) continue;
+    parts.push(readTriple(groups[i], i < groups.length - 1) + (units[i] ? ' ' + units[i] : ''));
+  }
+  const s = parts.join(' ') + (Math.round(Math.abs(amount)) % 1000 === 0 ? ' đồng chẵn' : ' đồng');
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+/** Số kiểu hóa đơn: 65,000 */
+const num = (n: number) => Math.round(n).toLocaleString('en-US');
+
+/** Bản in hóa đơn khổ 80 mm (theo mẫu của nhà thuốc) */
+function PrintReceipt({ invoice: inv }: { invoice: Invoice }) {
+  const pct = inv.subtotal > 0 ? Math.round((inv.discount / inv.subtotal) * 1000) / 10 : 0;
+  const footer = (inv.branch_receipt_footer ?? DEFAULT_FOOTER).split('\n').map((l) => l.trim()).filter(Boolean);
+  return (
+    <div className="rc">
+      <div className="rc-store">{(inv.branch_name || 'Nhà thuốc').toUpperCase()}</div>
+      {inv.branch_address && <div className="rc-center">{inv.branch_address}</div>}
+      {inv.branch_phone && <div className="rc-center">Điện thoại: {inv.branch_phone}</div>}
+      <div className="rc-title">HÓA ĐƠN BÁN HÀNG</div>
+      <div className="rc-info">
+        <div>NGÀY: {fmtDateTime(inv.created_at)}</div>
+        <div>ĐƠN HÀNG: {inv.code}</div>
+        {inv.seller_name && <div>NHÂN VIÊN: {inv.seller_name}</div>}
+        <div>KHÁCH HÀNG: {inv.customer_name || 'Khách lẻ'}</div>
+        {inv.customer_phone && <div>SĐT: {inv.customer_phone}</div>}
+        {inv.customer_address && <div>ĐỊA CHỈ: {inv.customer_address}</div>}
+      </div>
+      <table className="rc-table">
+        <thead><tr><th>Đơn giá</th><th className="c">SL</th><th className="r">Thành tiền</th></tr></thead>
+        <tbody>
+          {inv.items?.map((it) => (
+            <Fragment key={it.id}>
+              <tr className="rc-name"><td colSpan={3}>{it.product_name} ({it.unit_name})</td></tr>
+              <tr className="rc-line"><td>{num(it.unit_price)}</td><td className="c">{qty(it.quantity)}</td><td className="r">{num(it.amount)}</td></tr>
+            </Fragment>
+          ))}
+        </tbody>
+      </table>
+      <table className="rc-sum">
+        <tbody>
+          <tr><td>Tổng tiền hàng:</td><td>{num(inv.subtotal)}</td></tr>
+          <tr><td>Chiết khấu {pct}%:</td><td>{num(inv.discount)}</td></tr>
+          <tr className="rc-total"><td>Tổng thanh toán:</td><td>{num(inv.total)}</td></tr>
+          {inv.paid > inv.total && (
+            <>
+              <tr className="rc-small"><td>Khách đưa ({PAYMENT_LABEL[inv.payment_method] || inv.payment_method}):</td><td>{num(inv.paid)}</td></tr>
+              <tr className="rc-small"><td>Tiền thừa:</td><td>{num(inv.paid - inv.total)}</td></tr>
+            </>
+          )}
+        </tbody>
+      </table>
+      <div className="rc-words">({moneyWords(inv.total)})</div>
+      {footer.length > 0 && <div className="rc-footer">{footer.map((l, i) => <div key={i}>{l}</div>)}</div>}
+    </div>
+  );
+}
+
 export function ReceiptBody({ invoice, print }: { invoice: Invoice; print?: boolean }) {
+  if (print) return <PrintReceipt invoice={invoice} />;
   return (
     <div>
       {print && (

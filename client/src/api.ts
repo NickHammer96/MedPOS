@@ -4,6 +4,7 @@ export interface Branch {
   name: string;
   address: string | null;
   phone: string | null;
+  receipt_footer?: string | null;
   active: number;
 }
 
@@ -90,11 +91,13 @@ export interface Invoice {
   customer_id: number | null;
   customer_name: string | null;
   customer_phone?: string | null;
+  customer_address?: string | null;
   seller_name?: string | null;
   branch_id: number;
   branch_name?: string | null;
   branch_address?: string | null;
   branch_phone?: string | null;
+  branch_receipt_footer?: string | null;
   subtotal: number;
   discount: number;
   total: number;

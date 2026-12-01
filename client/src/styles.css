@@ -236,9 +236,8 @@ table.table { width: 100%; border-collapse: collapse; }
 @media print {
   body * { visibility: hidden; }
   .receipt, .receipt * { visibility: visible; }
-  .receipt { display: block; position: absolute; left: 0; top: 0; width: 72mm; font-size: 12px; font-family: monospace; }
-  .receipt table { width: 100%; border-collapse: collapse; }
-  .receipt td { padding: 2px 0; }
+  @page { margin: 0; }
+  .receipt { display: block; position: absolute; left: 0; top: 0; width: 72mm; padding: 2mm 1mm 4mm; box-sizing: border-box; }
 }
 
 /* ---------- Đăng nhập ---------- */
@@ -496,3 +495,28 @@ table.table { width: 100%; border-collapse: collapse; }
   .label-layout { grid-template-columns: 1fr; }
   .label-list { max-height: none; }
 }
+
+/* ---------- Bản in hóa đơn 80 mm ---------- */
+.rc { font-family: Arial, Helvetica, sans-serif; color: #000; font-size: 9pt; line-height: 1.3; }
+.rc-store { font-size: 14pt; font-weight: 800; text-align: center; line-height: 1.2; margin-bottom: 1.5mm; }
+.rc-center { text-align: center; }
+.rc-title { font-size: 11pt; font-weight: 800; text-align: center; margin: 3mm 0 2mm; }
+.rc-info div { margin: 0.4mm 0; }
+.rc-table, .rc-sum { width: 100%; border-collapse: collapse; }
+.rc-table { margin-top: 2.5mm; }
+.rc-table th { font-weight: 800; text-align: left; padding: 1mm 0.5mm; border-top: 0.5mm solid #000; border-bottom: 0.5mm solid #000; }
+.rc-table td { padding: 0.6mm 0.5mm; }
+.rc-table .c { text-align: center; }
+.rc-table .r { text-align: right; }
+.rc-table th.r { text-align: right; }
+.rc-table th.c { text-align: center; }
+.rc-name td { padding-top: 1.2mm; }
+.rc-line td { border-bottom: 0.3mm dashed #000; padding-bottom: 1.2mm; }
+.rc-sum { margin-top: 3mm; }
+.rc-sum td { padding: 0.6mm 0.5mm; text-align: right; font-weight: 700; }
+.rc-sum td:first-child { width: 70%; }
+.rc-total td { font-size: 10pt; font-weight: 800; }
+.rc-small td { font-weight: 400; }
+.rc-words { font-style: italic; margin: 1.5mm 0 3mm; padding-left: 1mm; }
+.rc-footer { font-style: italic; font-weight: 700; text-align: center; margin-top: 3mm; }
+.rc-footer div:last-child { text-decoration: underline; }

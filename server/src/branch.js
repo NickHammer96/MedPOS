@@ -51,14 +51,15 @@ branchesRouter.get('/', (req, res) => {
 function branchFields(b) {
   const name = String(b.name || '').trim();
   if (!name) throw new HttpError(400, 'Vui lòng nhập tên chi nhánh');
-  return { name, address: b.address || null, phone: b.phone || null };
+  const footer = String(b.receipt_footer ?? '').replace(/\r/g, '').trim().slice(0, 600);
+  return { name, address: b.address || null, phone: b.phone || null, receipt_footer: footer || null };
 }
 
 branchesRouter.post('/', requireAdmin, (req, res) => {
   const f = branchFields(req.body);
   const code = String(req.body.code || '').trim() || nextCode('branches', 'CN', 2);
   if (db.prepare('SELECT 1 FROM branches WHERE code = ?').get(code)) throw new HttpError(400, `Mã chi nhánh ${code} đã tồn tại`);
-  const r = db.prepare('INSERT INTO branches (code, name, address, phone) VALUES (?, ?, ?, ?)').run(code, f.name, f.address, f.phone);
+  const r = db.prepare('INSERT INTO branches (code, name, address, phone, receipt_footer) VALUES (?, ?, ?, ?, ?)').run(code, f.name, f.address, f.phone, f.receipt_footer);
   res.json(db.prepare('SELECT * FROM branches WHERE id = ?').get(r.lastInsertRowid));
 });
 
@@ -70,6 +71,6 @@ branchesRouter.put('/:id', requireAdmin, (req, res) => {
   if (!active && db.prepare('SELECT COUNT(*) AS n FROM branches WHERE active = 1 AND id != ?').get(id).n === 0) {
     throw new HttpError(400, 'Phải còn ít nhất một chi nhánh đang hoạt động');
   }
-  db.prepare('UPDATE branches SET name = ?, address = ?, phone = ?, active = ? WHERE id = ?').run(f.name, f.address, f.phone, active, id);
+  db.prepare('UPDATE branches SET name = ?, address = ?, phone = ?, receipt_footer = ?, active = ? WHERE id = ?').run(f.name, f.address, f.phone, f.receipt_footer, active, id);
   res.json(db.prepare('SELECT * FROM branches WHERE id = ?').get(id));
 });
