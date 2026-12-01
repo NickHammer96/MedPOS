@@ -162,7 +162,7 @@ function downloadCsv(name: string, rows: (string | number)[][]) {
 }
 
 function StaffReport({ from, to }: { from: string; to: string }) {
-  const { data } = useFetch<{ staff: StaffRow[]; items: StaffItem[] }>(`/reports/staff${qs({ from, to })}`);
+  const { data, error } = useFetch<{ staff: StaffRow[]; items: StaffItem[] }>(`/reports/staff${qs({ from, to })}`);
   const [open, setOpen] = useState<string | null>(null);
   const [rate, setRate] = useState(() => {
     try { return Number(localStorage.getItem('medpos_commission') || 0); } catch { return 0; }
@@ -171,6 +171,14 @@ function StaffReport({ from, to }: { from: string; to: string }) {
     setRate(v);
     try { localStorage.setItem('medpos_commission', String(v)); } catch { /* bỏ qua */ }
   };
+  if (error) {
+    return (
+      <div className="alert" style={{ margin: 12 }}>
+        Không tải được báo cáo: {error}
+        {/Không tìm thấy API/.test(error) && <div className="small" style={{ marginTop: 4 }}>Máy chủ đang chạy bản cũ. Hãy khởi động lại MedPOS trên máy quầy (tắt cửa sổ MedPOS rồi mở lại) để dùng báo cáo này.</div>}
+      </div>
+    );
+  }
   if (!data) return <div className="muted" style={{ padding: 12 }}>Đang tải...</div>;
   const key = (id: number | null) => String(id ?? 'none');
   const itemsOf = (id: number | null) => data.items.filter((i) => key(i.user_id) === key(id));
