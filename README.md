@@ -67,6 +67,8 @@ Cấu hình (cổng, thư mục dữ liệu, thư mục sao lưu...) đặt tron
 
 **Cài đặt cho nhà thuốc (Windows + tên miền + Google Drive): xem [HUONG-DAN-CAI-DAT.md](HUONG-DAN-CAI-DAT.md).**
 
+**Hướng dẫn sử dụng cho người mới (bán hàng, nhập hàng, quản lý): xem [HUONG-DAN-SU-DUNG.md](HUONG-DAN-SU-DUNG.md).**
+
 Cơ sở dữ liệu nằm ở `server/data/pharmacy.db` (đổi thư mục bằng `DATA_DIR`).
 
 ## Cấu trúc thư mục
