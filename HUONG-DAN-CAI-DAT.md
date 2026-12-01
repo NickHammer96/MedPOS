@@ -154,3 +154,28 @@ Chuột phải `scripts\windows\update-medpos.ps1` rồi chọn **Run with Power
 | Quên mật khẩu nhân viên | Chủ cửa hàng vào **Thiết lập** → Sửa → đặt lại mật khẩu |
 | Quên mật khẩu chủ cửa hàng | Trên máy quầy, mở PowerShell tại `C:MedPOS` và chạy `npm run reset-password -- <tên_đăng_nhập> <mật_khẩu_mới>` |
 | Sao lưu báo lỗi | Kiểm tra đường dẫn `BACKUP_DIR` có đúng không và Google Drive đã đăng nhập chưa |
+
+
+## Bật nhập kho bằng giọng nói (AI miễn phí)
+
+Tính năng dùng **Groq** – có **gói miễn phí**, không cần thẻ thanh toán:
+- Nhận diện giọng nói: **Whisper large-v3** (hỗ trợ tiếng Việt).
+- Tách dữ liệu thành JSON: **gpt-oss-120b** (model GPT mã nguồn mở của OpenAI).
+
+> OpenAI GPT-4o Transcribe **không có gói miễn phí** nên bị chặn mặc định. Phần mềm chỉ cho dùng nhà cung cấp miễn phí, trừ khi bạn tự đặt `AI_ALLOW_PAID=1`.
+
+**Cách bật:**
+1. Vào https://console.groq.com, đăng ký tài khoản (bằng Google hoặc email).
+2. Vào **API Keys → Create API Key**, đặt tên (VD: `medpos`), bấm tạo, rồi **sao chép khóa** (dạng `gsk_...`). Khóa chỉ hiện một lần.
+3. Trên máy chạy MedPOS, mở `config.env` bằng Notepad và thêm dòng:
+   ```
+   GROQ_API_KEY=gsk_...khóa của bạn...
+   ```
+4. Khởi động lại MedPOS (chạy file dừng rồi file bật).
+5. Vào **Nhập hàng → 🎤 Nhập bằng giọng nói** để thử.
+
+**Lưu ý:**
+- Khóa API chỉ nằm trong `config.env` trên máy chủ, không bao giờ gửi ra trình duyệt, không có trong mã nguồn trên GitHub. **Không gửi khóa cho ai.** Nếu lộ, vào console.groq.com xóa khóa đó và tạo khóa mới.
+- Gói miễn phí có giới hạn số lần dùng mỗi phút / mỗi ngày (đủ cho nhập hàng hằng ngày). Khi vượt, phần mềm báo "thử lại sau ít phút".
+- Đoạn ghi âm và danh sách tên hàng của chi nhánh được gửi tới Groq để xử lý. Không gửi thông tin khách hàng, doanh thu hay mật khẩu.
+- Đổi model: đặt `AI_STT_MODEL` / `AI_LLM_MODEL` trong `config.env` (xem `config.env.example`). Thêm nhà cung cấp khác: sửa `server/src/ai/providers.js`.
