@@ -131,7 +131,7 @@ export function nameScore(spoken, productName) {
   return Math.min(1, score);
 }
 
-function loadCatalog(branchId) {
+export function loadCatalog(branchId) {
   const products = db
     .prepare(
       `SELECT id, code, barcode, name, base_unit, cost_price, sale_price FROM products
