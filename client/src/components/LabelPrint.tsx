@@ -62,31 +62,36 @@ const leftOf = (o: Opts) => Math.max(0, (o.paper - contentW(o)) / 2 + o.dx);
 
 /** CSS của tem + hàng tem (dùng cho cả xem trước và trang in) */
 function labelCss(o: Opts) {
-  const small = o.h < 25;
+  // Cỡ chữ theo chiều cao tem (chuẩn: tem cao 22 mm)
+  const k = Math.max(0.85, Math.min(1.6, o.h / 22));
+  const pt = (n: number) => `${r1(n * k)}pt`;
   return `
 .tem-row { position: relative; width: ${o.paper}mm; height: ${o.h}mm; overflow: hidden; background: #fff; }
 .tem-in { position: absolute; left: ${r1(leftOf(o))}mm; top: ${r1(o.dy)}mm; display: flex; gap: ${o.gap}mm; }
-.tem { width: ${o.w}mm; height: ${o.h}mm; box-sizing: border-box; padding: ${small ? 0.8 : 1.5}mm 1.2mm; overflow: hidden;
-  display: flex; flex-direction: column; align-items: center; justify-content: space-between; text-align: center;
+.tem { width: ${o.w}mm; height: ${o.h}mm; box-sizing: border-box; padding: 1mm; overflow: hidden;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5mm; text-align: center;
   font-family: Arial, Helvetica, sans-serif; color: #000; line-height: 1.12; }
-.tem-store { font-size: ${small ? 5 : 6.5}pt; }
-.tem-name { font-size: ${small ? 6.5 : 8.5}pt; font-weight: 700; max-height: 2.3em; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word; }
-.tem-price { font-size: ${small ? 9 : o.h >= 38 ? 15 : 12.5}pt; font-weight: 800; white-space: nowrap; }
-.tem-price small { font-size: 0.6em; font-weight: 600; }
+.tem-store { font-size: ${pt(5.5)}; }
+.tem-name { font-size: ${pt(6.5)}; font-weight: 600; max-height: 2.3em; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word; }
 .tem-bc { display: flex; flex-direction: column; align-items: center; width: 100%; }
 .tem-bc svg { display: block; fill: #000; }
-.tem-code { font-size: ${small ? 5 : 6.5}pt; letter-spacing: 0.3px; margin-top: 0.2mm; }
+.tem-code { font-size: ${pt(6)}; font-weight: 600; letter-spacing: 0.3px; line-height: 1; margin-top: 0.3mm; }
+.tem-price { font-size: ${pt(8.5)}; font-weight: 800; white-space: nowrap; }
 `;
 }
 
+/** Giá kiểu tem: 178,000 VND/Hộp */
+const priceText = (n: number, unit: string) => `${Math.round(n).toLocaleString('en-US')} VND/${unit}`;
+
+/** Bố cục tem: Tên (đơn vị) → mã vạch → mã → giá, gom sát nhau ở giữa tem (máy đẩy giấy lệch nhẹ cũng không mất chữ) */
 function labelHtml(p: Product, unit: string, o: Opts, store: string) {
   const code = labelCode(p);
-  const bcH = Math.max(4, Math.round(o.h * (o.h < 25 ? 0.27 : 0.3)));
+  const bcH = r1(Math.max(4, Math.min(12, o.h * 0.27)));
   return `<div class="tem">
 ${o.showStore && store ? `<div class="tem-store">${esc(store)}</div>` : ''}
-${o.showName ? `<div class="tem-name">${esc(p.name)}</div>` : ''}
-${o.showPrice ? `<div class="tem-price">${esc(money(unitPrice(p, unit)))}<small> /${esc(unit)}</small></div>` : ''}
+${o.showName ? `<div class="tem-name">${esc(p.name)} (${esc(unit)})</div>` : ''}
 ${o.showBarcode ? `<div class="tem-bc">${barcodeSvg(code, o.w - 0.8, bcH)}<div class="tem-code">${esc(code)}</div></div>` : ''}
+${o.showPrice ? `<div class="tem-price">${esc(priceText(unitPrice(p, unit), unit))}</div>` : ''}
 </div>`;
 }
 
