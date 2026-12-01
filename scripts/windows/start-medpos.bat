@@ -9,7 +9,8 @@ if not exist client\dist\index.html (
 )
 :loop
 echo [%date% %time%] Khoi dong MedPOS >> logs\medpos.log
-node server\src\index.js >> logs\medpos.log 2>&1
+REM Dung duong dan day du de script dung chi tat dung MedPOS (khong dung nham MotoPOS neu chay chung may)
+node "%CD%\server\src\index.js" >> logs\medpos.log 2>&1
 echo [%date% %time%] MedPOS da dung (ma loi %errorlevel%), khoi dong lai sau 5 giay >> logs\medpos.log
 timeout /t 5 /nobreak >nul
 goto loop
