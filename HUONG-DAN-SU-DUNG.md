@@ -70,7 +70,7 @@ Dùng trên **Chrome, Edge hoặc Safari** và cần Internet. Hầu hết câu 
 | **Hóa đơn** | Xem lại hóa đơn đã bán (lọc theo ngày, khách, trạng thái); chủ cửa hàng hủy được hóa đơn |
 | **Khách hàng** | Danh sách khách, lịch sử mua hàng, tổng tiền đã mua |
 | **Nhà cung cấp** *(chủ)* | Danh sách nhà cung cấp, tổng tiền mua, **công nợ** |
-| **Báo cáo** *(chủ)* | Doanh thu, giá vốn, lợi nhuận theo ngày / theo thuốc / theo chi nhánh |
+| **Báo cáo** *(chủ, người có quyền Báo cáo)* | Doanh thu, giá vốn, lợi nhuận theo ngày / theo thuốc / theo chi nhánh / **theo nhân viên** |
 | **Nhân viên** *(chủ, quản lý chi nhánh)* | Tạo tài khoản, gán chi nhánh, khóa hoặc mở khóa, đặt lại mật khẩu |
 | **Thiết lập** *(chủ)* | Quản lý chi nhánh, sao lưu dữ liệu |
 
@@ -176,6 +176,15 @@ Vào **Hóa đơn**, mở hóa đơn và bấm **Hủy hóa đơn**. Hàng đư�
 - **Hóa đơn / Phiếu nhập:** phải **Hủy** trước (để hàng được trả lại / rút khỏi kho), sau đó mới có nút **🗑 Xóa hẳn**.
 - **Tài khoản nhân viên:** bấm **Xóa** nếu tài khoản chưa bán / nhập hàng lần nào. Đã có hóa đơn thì chỉ khóa được (bỏ chọn *Cho phép đăng nhập*), để hóa đơn cũ vẫn biết ai bán.
 - **Xóa toàn bộ dữ liệu** (Thiết lập, cuối trang): xóa hết hàng hóa, tồn kho, hóa đơn, phiếu nhập, khách hàng, nhà cung cấp – dùng để **xóa dữ liệu mẫu trước khi bán thật**. Giữ lại tài khoản và chi nhánh. Phải gõ chữ **XOA** để xác nhận; phần mềm tự sao lưu trước khi xóa.
+
+### Doanh thu theo nhân viên (tính lương, hoa hồng)
+1. Vào **Báo cáo**, chọn khoảng thời gian (VD: từ ngày 1 đến cuối tháng).
+2. Bấm tab **Theo nhân viên**: mỗi người có số ngày bán, số hóa đơn, giảm giá, doanh thu, lợi nhuận.
+3. Bấm vào một nhân viên để xem **từng mặt hàng** người đó đã bán (số lượng, doanh thu).
+4. Muốn tính hoa hồng: gõ số % vào ô **Hoa hồng**, cột *Hoa hồng* tự tính = doanh thu × %.
+5. Bấm **⬇ Tải file Excel (CSV)** để lấy bảng tổng + chi tiết theo hàng hóa, mở bằng Excel để tính lương.
+
+Ghi chú: chỉ tính hóa đơn **hoàn thành** (hóa đơn đã hủy không tính). Người bán là tài khoản đã đăng nhập khi lập hóa đơn. Doanh thu từng mặt hàng là trước giảm giá trên hóa đơn; doanh thu tổng của nhân viên là sau giảm giá.
 
 ### Sao lưu
 - Phần mềm **tự sao lưu mỗi 24 giờ**. Muốn sao lưu ngay, vào **Thiết lập → Sao lưu dữ liệu** và bấm **Sao lưu ngay**.

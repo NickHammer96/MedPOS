@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { fmtDate, money, PAYMENT_LABEL, qs, qty, todayISO } from '../api';
+import { Fragment, useState } from 'react';
+import { fmtDate, money, PAYMENT_LABEL, qs, qty, ROLE_LABEL, todayISO, User } from '../api';
 import { useAuth } from '../components/auth';
 import { BarChart, useFetch } from '../components/ui';
 
@@ -19,7 +19,7 @@ export default function Reports() {
   const all = !branchId;
   const [from, setFrom] = useState(todayISO(-29));
   const [to, setTo] = useState(todayISO());
-  const [tab, setTab] = useState<'day' | 'product' | 'branch'>(all ? 'branch' : 'day');
+  const [tab, setTab] = useState<'day' | 'product' | 'branch' | 'staff'>(all ? 'branch' : 'day');
   const { data } = useFetch<SalesReport>(`/reports/sales${qs({ from, to })}`);
 
   const t = (data?.byDay || []).reduce(
@@ -56,7 +56,7 @@ export default function Reports() {
       <div className="card" style={{ marginBottom: 16 }}>
         <h2>
           Doanh thu & lợi nhuận theo ngày
-          <span className="legend"><span><i style={{ background: 'var(--brand)' }} />Doanh thu</span><span><i style={{ background: '#93c5fd' }} />Lợi nhuận</span></span>
+          <span className="legend"><span><i style={{ background: 'var(--brand)' }} />Doanh thu</span><span><i style={{ background: '#38bdf8' }} />Lợi nhuận</span></span>
         </h2>
         <BarChart
           labels={(data?.byDay || []).map((d) => d.date.slice(8, 10) + '/' + d.date.slice(5, 7))}
@@ -73,10 +73,13 @@ export default function Reports() {
             {all && <button className={tab === 'branch' ? 'active' : ''} onClick={() => setTab('branch')}>Theo chi nhánh</button>}
             <button className={tab === 'day' ? 'active' : ''} onClick={() => setTab('day')}>Theo ngày</button>
             <button className={tab === 'product' ? 'active' : ''} onClick={() => setTab('product')}>Theo hàng hóa</button>
+            <button className={tab === 'staff' ? 'active' : ''} onClick={() => setTab('staff')}>Theo nhân viên</button>
           </div>
         </div>
         <div className="table-wrap">
-          {tab === 'branch' ? (
+          {tab === 'staff' ? (
+            <StaffReport from={from} to={to} />
+          ) : tab === 'branch' ? (
             <table className="table">
               <thead><tr><th>Chi nhánh</th><th className="r">Số HĐ</th><th className="r">Doanh thu</th><th className="r">Giá vốn</th><th className="r">Lợi nhuận</th><th className="r">Tỷ trọng doanh thu</th></tr></thead>
               <tbody>
@@ -122,6 +125,138 @@ export default function Reports() {
           )}
         </div>
       </div>
+    </>
+  );
+}
+
+// ---------- Theo nhân viên (tính lương / hoa hồng) ----------
+interface StaffRow {
+  user_id: number | null;
+  full_name: string | null;
+  username: string | null;
+  role: User['role'] | null;
+  branch_name: string | null;
+  invoices: number;
+  subtotal: number;
+  discount: number;
+  revenue: number;
+  profit: number;
+  days: number;
+}
+interface StaffItem { user_id: number | null; product_id: number; code: string; name: string; base_unit: string; qty: number; invoices: number; revenue: number; profit: number }
+
+const staffName = (r: { full_name: string | null; user_id: number | null }) => r.full_name || (r.user_id ? 'Tài khoản đã xóa' : 'Không rõ người bán');
+
+/** Tải file CSV mở được bằng Excel (có BOM để hiện đúng tiếng Việt) */
+function downloadCsv(name: string, rows: (string | number)[][]) {
+  const esc = (v: string | number) => {
+    const t = String(v ?? '');
+    return /[",;\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+  };
+  const csv = '\ufeff' + rows.map((r) => r.map(esc).join(',')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+function StaffReport({ from, to }: { from: string; to: string }) {
+  const { data } = useFetch<{ staff: StaffRow[]; items: StaffItem[] }>(`/reports/staff${qs({ from, to })}`);
+  const [open, setOpen] = useState<string | null>(null);
+  const [rate, setRate] = useState(() => {
+    try { return Number(localStorage.getItem('medpos_commission') || 0); } catch { return 0; }
+  });
+  const setRateSave = (v: number) => {
+    setRate(v);
+    try { localStorage.setItem('medpos_commission', String(v)); } catch { /* bỏ qua */ }
+  };
+  if (!data) return <div className="muted" style={{ padding: 12 }}>Đang tải...</div>;
+  const key = (id: number | null) => String(id ?? 'none');
+  const itemsOf = (id: number | null) => data.items.filter((i) => key(i.user_id) === key(id));
+  const commission = (v: number) => Math.round((v * rate) / 100);
+  const total = data.staff.reduce((s, r) => ({ invoices: s.invoices + r.invoices, revenue: s.revenue + r.revenue, profit: s.profit + r.profit }), { invoices: 0, revenue: 0, profit: 0 });
+
+  const exportCsv = () => {
+    const rows: (string | number)[][] = [[`Doanh thu theo nhân viên từ ${fmtDate(from)} đến ${fmtDate(to)}`], []];
+    rows.push(['Nhân viên', 'Tên đăng nhập', 'Số ngày bán', 'Số hóa đơn', 'Tiền hàng', 'Giảm giá', 'Doanh thu', 'Lợi nhuận', ...(rate ? [`Hoa hồng ${rate}%`] : [])]);
+    for (const r of data.staff) rows.push([staffName(r), r.username || '', r.days, r.invoices, r.subtotal, r.discount, r.revenue, r.profit, ...(rate ? [commission(r.revenue)] : [])]);
+    rows.push([], ['Chi tiết theo hàng hóa'], ['Nhân viên', 'Mã hàng', 'Tên hàng', 'Số lượng', 'Đơn vị', 'Số hóa đơn', 'Doanh thu (trước giảm giá HĐ)', 'Lợi nhuận']);
+    for (const r of data.staff) for (const i of itemsOf(r.user_id)) rows.push([staffName(r), i.code, i.name, i.qty, i.base_unit, i.invoices, i.revenue, i.profit]);
+    downloadCsv(`doanh-thu-nhan-vien_${from}_${to}.csv`, rows);
+  };
+
+  return (
+    <>
+      <div className="toolbar" style={{ justifyContent: 'space-between' }}>
+        <label className="check small" title="Tính nhanh tiền hoa hồng = doanh thu × %">
+          Hoa hồng
+          <input className="input sm num" type="number" min={0} max={100} step={0.5} style={{ width: 80 }} value={rate || ''} placeholder="0" onChange={(e) => setRateSave(Math.max(0, Number(e.target.value) || 0))} />
+          % doanh thu
+        </label>
+        <button className="btn sm add" disabled={!data.staff.length} onClick={exportCsv}>⬇ Tải file Excel (CSV)</button>
+      </div>
+      <table className="table">
+        <thead>
+          <tr>
+            <th>Nhân viên</th><th className="r">Số ngày bán</th><th className="r">Số HĐ</th><th className="r">Giảm giá</th>
+            <th className="r">Doanh thu</th><th className="r">Lợi nhuận</th>{rate > 0 && <th className="r">Hoa hồng {rate}%</th>}<th />
+          </tr>
+        </thead>
+        <tbody>
+          {data.staff.length === 0 && <tr><td colSpan={8} className="empty">Không có hóa đơn trong khoảng thời gian này</td></tr>}
+          {data.staff.map((r) => {
+            const k = key(r.user_id);
+            const isOpen = open === k;
+            return (
+              <Fragment key={k}>
+                <tr className={`clickable ${isOpen ? 'selected' : ''}`} onClick={() => setOpen(isOpen ? null : k)}>
+                  <td className="bold card-title">
+                    {staffName(r)}
+                    <div className="small muted" style={{ fontWeight: 400 }}>
+                      {r.role ? ROLE_LABEL[r.role] : ''}{r.branch_name ? ` · ${r.branch_name}` : ''}
+                    </div>
+                  </td>
+                  <td className="r">{r.days}</td>
+                  <td className="r">{r.invoices}</td>
+                  <td className="r">{money(r.discount)}</td>
+                  <td className="r bold">{money(r.revenue)}</td>
+                  <td className="r up">{money(r.profit)}</td>
+                  {rate > 0 && <td className="r bold" style={{ color: 'var(--brand)' }}>{money(commission(r.revenue))}</td>}
+                  <td className="r"><span className="card-link">{isOpen ? 'Ẩn' : 'Theo hàng hóa'}</span></td>
+                </tr>
+                {isOpen && (
+                  <tr>
+                    <td colSpan={8} className="detail">
+                      <table className="table">
+                        <thead><tr><th>Mã hàng</th><th>Tên hàng</th><th className="r">Số lượng</th><th className="r">Số HĐ</th><th className="r">Doanh thu</th><th className="r">Lợi nhuận</th></tr></thead>
+                        <tbody>
+                          {itemsOf(r.user_id).map((i) => (
+                            <tr key={i.product_id}>
+                              <td>{i.code}</td><td className="bold card-title">{i.name}</td>
+                              <td className="r">{qty(i.qty)} {i.base_unit}</td><td className="r">{i.invoices}</td>
+                              <td className="r">{money(i.revenue)}</td><td className="r up">{money(i.profit)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                      {r.discount > 0 && <p className="small muted" style={{ margin: '6px 0 0' }}>Doanh thu từng mặt hàng tính trước giảm giá trên hóa đơn ({money(r.discount)}).</p>}
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
+            );
+          })}
+        </tbody>
+        {data.staff.length > 0 && (
+          <tfoot>
+            <tr>
+              <td>Tổng</td><td /><td className="r">{total.invoices}</td><td /><td className="r">{money(total.revenue)}</td><td className="r">{money(total.profit)}</td>
+              {rate > 0 && <td className="r">{money(data.staff.reduce((s, r) => s + commission(r.revenue), 0))}</td>}<td />
+            </tr>
+          </tfoot>
+        )}
+      </table>
     </>
   );
 }

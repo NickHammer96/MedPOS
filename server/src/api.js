@@ -472,6 +472,36 @@ api.get('/reports/sales', requirePerm('reports'), (req, res) => {
   res.json({ from, to, byDay, byProduct, byPayment, byBranch });
 });
 
+// Doanh thu theo nhân viên (người lập hóa đơn) và theo từng hàng hóa của mỗi nhân viên – dùng để tính lương / hoa hồng
+api.get('/reports/staff', requirePerm('reports'), (req, res) => {
+  const to = req.query.to || today();
+  const from = req.query.from || db.prepare("SELECT date(?, '-29 day') AS d").get(to).d;
+  const p = { from, to, branch: branchScope(req) };
+  const staff = db
+    .prepare(
+      `SELECT i.user_id, u.full_name, u.username, u.role, u.manager, br.name AS branch_name,
+         COUNT(*) AS invoices, SUM(i.subtotal) AS subtotal, SUM(i.discount) AS discount,
+         SUM(i.total) AS revenue, SUM(i.total - i.cost_total) AS profit,
+         COUNT(DISTINCT date(i.created_at)) AS days
+       FROM invoices i LEFT JOIN users u ON u.id = i.user_id LEFT JOIN branches br ON br.id = u.branch_id
+       WHERE i.status = 'completed' AND date(i.created_at) BETWEEN @from AND @to AND (@branch IS NULL OR i.branch_id = @branch)
+       GROUP BY i.user_id ORDER BY revenue DESC`
+    )
+    .all(p)
+    .map(({ role, manager, ...r }) => ({ ...r, role: role === 'admin' ? 'admin' : manager ? 'manager' : role ? 'staff' : null }));
+  const items = db
+    .prepare(
+      `SELECT i.user_id, pr.id AS product_id, pr.code, pr.name, pr.base_unit,
+         SUM(ii.quantity * ii.factor) AS qty, COUNT(DISTINCT i.id) AS invoices,
+         SUM(ii.amount) AS revenue, SUM(ii.amount - ii.cost_amount) AS profit
+       FROM invoice_items ii JOIN invoices i ON i.id = ii.invoice_id JOIN products pr ON pr.id = ii.product_id
+       WHERE i.status = 'completed' AND date(i.created_at) BETWEEN @from AND @to AND (@branch IS NULL OR i.branch_id = @branch)
+       GROUP BY i.user_id, pr.id ORDER BY revenue DESC`
+    )
+    .all(p);
+  res.json({ from, to, staff, items });
+});
+
 // Xóa hẳn phiếu nhập: chỉ phiếu ĐÃ HỦY (hàng đã được rút khỏi kho khi hủy)
 api.delete('/purchases/:id', requireAdmin, (req, res) => {
   const p = getPurchase(Number(req.params.id));
