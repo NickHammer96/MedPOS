@@ -14,7 +14,7 @@
 | **Bán hàng (POS)** | Tìm thuốc theo tên/mã/hoạt chất/mã vạch, bán theo nhiều đơn vị (Viên/Vỉ/Hộp), chọn khách hàng, giảm giá, tiền thừa, gợi ý mệnh giá, cảnh báo thuốc kê đơn, in hóa đơn. Phím tắt: `F3` tìm hàng, `F9` thanh toán |
 | **Hàng hóa** | Thêm/sửa thuốc, nhóm hàng, hoạt chất, hãng SX, số đăng ký, đơn vị quy đổi, tồn tối thiểu; lọc còn hàng / sắp hết hàng / sắp hết hạn / có lô hết hạn; xem tồn kho từng lô |
 | **Nhập hàng** | Tạo phiếu nhập theo lô + hạn dùng, theo đơn vị bất kỳ; ghi nhận công nợ nhà cung cấp |
-| **Nhập kho bằng giọng nói** | Đọc nhiều mặt hàng một lần → AI (Groq miễn phí: Whisper + gpt-oss) tách tên, mã, số lượng, đơn vị, giá → đối chiếu danh mục, gợi ý khi tên chưa chính xác, tạo hàng mới → người dùng kiểm tra, sửa rồi xác nhận. Kho chỉ thay đổi khi xác nhận. Khóa API chỉ ở máy chủ |
+| **Nhập kho bằng giọng nói** | Đọc nhiều mặt hàng một lần → AI miễn phí (Google Gemini / Cloudflare Workers AI / Groq, tự chuyển dự phòng khi một dịch vụ lỗi) tách tên, mã, số lượng, đơn vị, giá → đối chiếu danh mục, gợi ý khi tên chưa chính xác, tạo hàng mới → người dùng kiểm tra, sửa rồi xác nhận. Kho chỉ thay đổi khi xác nhận. Khóa API chỉ ở máy chủ |
 | **Hóa đơn** | Lọc theo ngày/trạng thái, xem chi tiết lô đã xuất, hủy hóa đơn (tự hoàn kho đúng lô) |
 | **Khách hàng / Nhà cung cấp** | Danh sách, thêm/sửa, lịch sử mua hàng, tổng mua và công nợ |
 | **Báo cáo** | Doanh thu, giá vốn, lợi nhuận gộp theo ngày và theo hàng hóa; theo phương thức thanh toán |

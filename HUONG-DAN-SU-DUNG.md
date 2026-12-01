@@ -208,4 +208,4 @@ Mẹo:
 - Giá nói kiểu nào cũng được: *90 nghìn*, *90k*, *1 triệu 2*, *1tr2*.
 - Với thuốc, nhớ đọc **số lô** (bắt buộc) và **hạn dùng** của từng dòng. Thiếu số lô, dòng đó sẽ tô đỏ để bạn bổ sung.
 - Micro chỉ dùng được khi mở trang bằng **https://** (tên miền) hoặc **http://localhost** trên máy quầy.
-- Nếu trang báo chưa bật tính năng: chủ cửa hàng cần thêm khóa AI miễn phí (xem *HUONG-DAN-CAI-DAT.md*, mục "Bật nhập kho bằng giọng nói").
+- Nếu trang báo chưa bật tính năng: chủ cửa hàng cần thêm khóa AI miễn phí (Google Gemini, Cloudflare hoặc Groq) (xem *HUONG-DAN-CAI-DAT.md*, mục "Bật nhập kho bằng giọng nói").
